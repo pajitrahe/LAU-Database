@@ -2180,7 +2180,7 @@ function vEntry() {
         <div class="fld c4"><label for="f_D">วันที่</label><input type="date" id="f_D" data-f="D" value="${esc(r.D)}"></div>
         <div class="fld c4"><label for="f_O">เล่มที่/เลขที่ OPD</label><input type="text" id="f_O" data-f="O" value="${esc(r.O)}" placeholder="เช่น 1092/38"></div>
         <div class="fld c4"><label for="f_P">สัตวแพทย์</label><select id="f_P" data-f="P"><option value="">— เลือก —</option>${vets().map(v => `<option ${s(r.P) === v.key ? 'selected' : ''}>${esc(v.key)}</option>`).join('')}${s(r.P) && !vets().some(v => v.key === s(r.P)) ? `<option selected>${esc(r.P)}</option>` : ''}</select></div>
-        <div class="fld c8 rel"><label for="f_B">ชื่อเจ้าของ</label><input type="text" id="f_B" data-f="B" value="${esc(r.B)}" placeholder="พิมพ์ชื่อหรือบางส่วนของชื่อ">
+        <div class="fld c8 rel"><label for="f_B">ชื่อเจ้าของ</label><input type="text" id="f_B" data-f="B" value="${esc(r.B)}" placeholder="พิมพ์ชื่อ บางส่วนของชื่อ หรือเบอร์โทร">
           <div id="ownSugg" class="sugg" hidden></div></div>
         <div class="fld c4"><label for="f_Q">ชื่อ/เบอร์สัตว์</label><input type="text" id="f_Q" data-f="Q" value="${esc(r.Q)}"></div>
         <div class="fld c4"><label for="f_BR">พันธุ์สัตว์${breedOf(r.BR) && breedOf(r.BR)[3] ? ` <span class="muted">${esc(breedOf(r.BR)[3])}</span>` : ''}</label><input type="text" id="f_BR" data-f="BR" value="${esc(r.BR)}" list="brList" placeholder="ไทย / อังกฤษ / ตัวย่อ เช่น HF"><datalist id="brList">${breeds().flatMap(b => [[b[0], [b[3], C.SPECIES[b[1]]]], ...breedNames(b).map(x => [x, [b[0]]])]).map(([v, l]) => `<option value="${esc(v)}" label="${esc(l.filter(Boolean).join(' · '))}"></option>`).join('')}</datalist></div>
@@ -2270,8 +2270,8 @@ function bindEntry() {
   let idx = -1, list = [];
   const show = () => {
     const q = s(inp.value); if (q.length < 1) { box.hidden = true; return; }
-    list = ownerSearch(q, 12); idx = -1;
-    box.innerHTML = list.map((o, i) => `<div data-i="${i}">${esc(o.n)}<small>${esc(C.PROV[o.p] || '')} · ${esc(C.SPECIES[o.s] || '')}</small></div>`).join('') || '<div class="muted">ไม่พบ — กด Enter เพื่อใช้ชื่อนี้</div>';
+    list = ownerSearch(q, 12); idx = -1; const isTel = isTelQ(q);
+    box.innerHTML = list.map((o, i) => `<div data-i="${i}">${esc(o.n)}<small>${esc(C.PROV[o.p] || '')} · ${esc(C.SPECIES[o.s] || '')}${isTel && o.t ? ' · โทร ' + esc(o.t) : ''}</small></div>`).join('') || (isTel ? '<div class="muted">ไม่พบเบอร์นี้ในทะเบียนเจ้าของ</div>' : '<div class="muted">ไม่พบ — กด Enter เพื่อใช้ชื่อนี้</div>');
     box.hidden = false;
   };
   inp.addEventListener('input', show);
@@ -2280,12 +2280,12 @@ function bindEntry() {
     if (box.hidden) return;
     if (e.key === 'ArrowDown') { idx = Math.min(list.length - 1, idx + 1); e.preventDefault(); }
     else if (e.key === 'ArrowUp') { idx = Math.max(0, idx - 1); e.preventDefault(); }
-    else if (e.key === 'Enter') { e.preventDefault(); const o = list[idx] || (list.length === 1 ? list[0] : null); box.hidden = true; const v = o ? o.n : inp.value; picked = true; inp.blur(); setField('B', v); setTimeout(() => $('#f_Q') && $('#f_Q').focus(), 60); return; }
+    else if (e.key === 'Enter') { e.preventDefault(); const o = list[idx] || (list.length === 1 ? list[0] : null); if (!o && isTelQ(inp.value)) { toast('เลือกชื่อเจ้าของจากรายการ หรือพิมพ์ชื่อแทนเบอร์โทร'); return; } box.hidden = true; const v = o ? o.n : inp.value; picked = true; inp.blur(); setField('B', v); setTimeout(() => $('#f_Q') && $('#f_Q').focus(), 60); return; }
     else if (e.key === 'Escape') { box.hidden = true; return; }
     [...box.children].forEach((c, i) => c.classList.toggle('on', i === idx));
   });
   let picked = false;
-  inp.addEventListener('blur', () => { const v = inp.value; setTimeout(() => { box.hidden = true; if (!picked && s(v) !== s(draft().B)) setField('B', v); }, 180); }); // keep a typed name even if the form re-rendered meanwhile
+  inp.addEventListener('blur', () => { const v = inp.value; setTimeout(() => { box.hidden = true; if (!picked && !isTelQ(v) && s(v) !== s(draft().B)) setField('B', v); }, 180); }); // keep a typed name even if the form re-rendered meanwhile
   box.addEventListener('mousedown', e => { const d = e.target.closest('[data-i]'); if (!d) return; e.preventDefault(); picked = true; box.hidden = true; inp.blur(); setField('B', list[+d.dataset.i].n); });
   const stuSet = (k, v) => { const r = draft(); r.stu = { ...(r.stu || {}) }; if (v === '' || v == null) delete r.stu[k]; else r.stu[k] = v; scheduleRender(); };
   const so = $('#s_on'); if (so) so.addEventListener('change', e => { const r = draft(); if (e.target.checked) { r.stu = { on: true, yr: 'ปี 6', ...(S.lastStu || {}) }; if (!r.stu.yr) r.stu.yr = 'ปี 6'; delete r.stu.n; } else delete r.stu; scheduleRender(); });
@@ -2300,9 +2300,16 @@ function bindEntry() {
 const norm = t => s(t).replace(/^(คุณ|นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.)\s*/, '').replace(/\s+/g, '').toLowerCase();
 function bigrams(t) { const a = []; for (let i = 0; i < t.length - 1; i++) a.push(t.slice(i, i + 2)); return a; }
 function sim(a, b) { if (!a || !b) return 0; if (a === b) return 1; const A = bigrams(a), B = bigrams(b); if (!A.length || !B.length) return 0; let m = 0; const used = new Array(B.length).fill(false); A.forEach(x => { const j = B.findIndex((y, k) => !used[k] && y === x); if (j >= 0) { used[j] = true; m++; } }); return 2 * m / (A.length + B.length); }
+const isTelQ = q => /^[\d\s\-+().]+$/.test(String(q || '').trim()) && String(q).replace(/\D/g, '').length >= 3;
 function ownerSearch(q, k = 10) {
   const nq = norm(q); if (!nq) return [];
   const hits = [];
+  // ค้นด้วยเบอร์โทร: พิมพ์ตัวเลขอย่างน้อย 3 หลัก (มีขีด/เว้นวรรคได้ · +66 ถือเป็น 0)
+  const digits = t => String(t || '').replace(/\+?66(?=\d{8,9})/g, '0').replace(/\D/g, '');
+  if (isTelQ(q)) { const dq = digits(q); {
+    for (const o of S.owners) { const nums = String(o.t || '').split(/[,;/]|\s{2,}/).map(digits).filter(Boolean); const all = digits(o.t);
+      const sc = nums.some(x => x === dq) ? 5 : nums.some(x => x.startsWith(dq)) ? 4 : (all.includes(dq) ? 3 : 0); if (sc) hits.push([sc, o]); }
+    return hits.sort((a, b) => b[0] - a[0] || a[1].n.length - b[1].n.length).slice(0, k).map(x => x[1]); } }
   for (const o of S.owners) { const no = norm(o.n); let sc = no.startsWith(nq) ? 3 : no.includes(nq) ? 2 : 0; if (!sc && nq.length >= 3) { const x = sim(nq, no); if (x > 0.55) sc = x; } if (sc) hits.push([sc, o]); }
   return hits.sort((a, b) => b[0] - a[0] || a[1].n.length - b[1].n.length).slice(0, k).map(x => x[1]);
 }
@@ -2851,7 +2858,7 @@ function vOwners() {
   <div class="card"><h3>จำนวนเจ้าของตามจังหวัด</h3><div class="chips">${Object.entries(byPv).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="pill">${esc(k)} ${fmt(v)}</span>`).join('')}</div>
     <div class="row"><button class="chip" data-ownf="" aria-pressed="${!ownFilter}">ทั้งหมด</button><button class="chip" data-ownf="nopv" aria-pressed="${ownFilter === 'nopv'}">ยังไม่ระบุจังหวัด ${noPv.length}</button><button class="chip" data-ownf="mism" aria-pressed="${ownFilter === 'mism'}">จังหวัดไม่ตรงกับพื้นที่รายงาน ${mism.length}</button></div>
     <p class="note">รหัสพื้นที่: 1 ราชบุรี · 2 นครปฐม · 3 กาญจนบุรี · 4 เพชรบุรี · 5 อื่นๆ — ใบ OPD และแต่งกีบที่บันทึกไปแล้วยังใช้รหัสเดิมของใบนั้น</p></div>
-  <div class="row"><input type="search" id="q_own" placeholder="ค้นชื่อ" value="${esc(ownQ)}" style="max-width:320px"><span class="note">${ownFilter ? 'รายการที่ต้องตรวจ' : ownQ ? 'ผลการค้น' : 'เพิ่มล่าสุด 60 ราย'}</span></div>
+  <div class="row"><input type="search" id="q_own" placeholder="ค้นชื่อ หรือเบอร์โทร" inputmode="search" value="${esc(ownQ)}" style="max-width:320px"><span class="note">${ownFilter ? 'รายการที่ต้องตรวจ' : ownQ ? 'ผลการค้น' : 'เพิ่มล่าสุด 60 ราย'}</span></div>
   <div class="tbl-wrap"><table><thead><tr><th class="l">ชื่อ - นามสกุล</th><th class="l">ที่อยู่</th><th class="l">จังหวัด</th><th class="l">พื้นที่รายงาน</th><th class="l">เบอร์โทร</th><th class="l">ประเภทโค</th><th class="l">ชนิดสัตว์</th><th class="l">วันที่เพิ่ม</th></tr></thead><tbody>
   ${list.map(o => `<tr class="click" data-own="${esc(o.n)}"><td class="l">${esc(o.n)}</td><td class="l wrap">${esc(ownerAddr(o))}</td><td class="l">${o.pv ? esc(o.pv) : '<span class="pill warn">ไม่ระบุ</span>'}</td><td class="l">${esc(C.PROV[o.p] || '')}${o.pv && C.GROUP_OF(o.pv) !== o.p ? ' <span class="pill warn">ไม่ตรง</span>' : ''}</td><td class="l">${esc(o.t)}</td><td class="l">${esc(C.CATTLE[o.k] || '')}</td><td class="l">${C.ownerSpecies(o).map(k => esc(C.SPECIES[k])).join(', ')}</td><td class="l">${dTh(o.d)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">ไม่พบ</td></tr>'}</tbody></table></div>`;
 }
