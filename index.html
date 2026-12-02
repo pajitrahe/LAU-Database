@@ -166,7 +166,7 @@ td .z{color:var(--muted)}
 .muted{color:var(--muted)}
 .empty{padding:28px 12px;text-align:center;color:var(--ink-2)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-.thd{position:relative;display:inline-flex;align-items:center;width:100%}.thd>input[type=text]{width:100%;min-width:132px;padding-right:34px}select.need{border-color:var(--warn,#c47a00);background:color-mix(in srgb,#f0a020 10%,transparent)}.thd-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted,#666);cursor:pointer;padding:4px;line-height:0}.thd-btn:hover{color:var(--accent,#0d6a56)}.thd-native{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+.tmdate{display:flex;gap:6px;align-items:center}.tmdate>.thd{width:150px;flex:none}.tmdate>input[type=text]{width:170px;flex:none}.thd{position:relative;display:inline-flex;align-items:center;width:100%}.thd>input[type=text]{width:100%;min-width:132px;padding-right:34px}select.need{border-color:var(--warn,#c47a00);background:color-mix(in srgb,#f0a020 10%,transparent)}.thd-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted,#666);cursor:pointer;padding:4px;line-height:0}.thd-btn:hover{color:var(--accent,#0d6a56)}.thd-native{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
 tr.auto td{background:color-mix(in srgb,var(--accent,#0d6a56) 5%,transparent)}
 .kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:8px 0}
 .kcard{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--surface);display:flex;flex-direction:column;gap:4px}
@@ -1562,7 +1562,7 @@ function vHelp() {
   const step = (t, list) => `<div class="card c6"><h3>${t}</h3><ol style="margin:0;padding-left:20px;line-height:1.7">${list.map(x => `<li>${x}</li>`).join('')}</ol></div>`;
   return `<section class="sec-h"><h2>คู่มือการใช้งาน ฉบับธุรการ 101</h2><p>ฉบับย่อในแอป · สารบัญตัวย่อด้านล่างดึงจากรายการพันธุ์ที่ใช้อยู่จริง</p></section>
   <div class="grid">
-    ${step('ทุกวัน: ลงใบ OPD', ['เลือกเดือนที่มุมบนให้ตรงกับวันที่ในใบ', 'แท็บ <b>ลงบันทึก OPD</b>: วันที่ เลข OPD สัตวแพทย์ ชื่อเจ้าของ (ไม่พบให้กด เพิ่มเป็นเจ้าของใหม่)', 'ชื่อสัตว์ และพันธุ์สัตว์ (พิมพ์ไทย อังกฤษ หรือตัวย่อ) ระบบเติมชนิดสัตว์และประเภทโคให้', 'ประเภท OPD บ้านลูกค้า ช่วงเวลา ประเภทงาน สาเหตุของโรค (ไม่เกิน 3) อุบัติการณ์โรค', 'ผู้ร่วมรักษา / นิสิต (ถ้ามี)', 'ค่าใช้จ่ายลงให้ตรงช่อง แล้วกด รับเงินสดเต็มจำนวน หรือ ค้างชำระทั้งหมด จนส่วนต่างขึ้น "ตรง"', 'กดบันทึก ตรวจหน้าต่างสรุป แก้จุดสีแดง แล้วกด ยืนยันบันทึก'])}
+    ${step('ทุกวัน: ลงใบ OPD', ['เลือกเดือนที่มุมบนให้ตรงกับวันที่ในใบ', 'แท็บ <b>ลงบันทึก OPD</b>: วันที่ เลข OPD สัตวแพทย์ ชื่อเจ้าของ (ไม่พบให้กด เพิ่มเป็นเจ้าของใหม่)', 'ชื่อสัตว์ และพันธุ์สัตว์ (พิมพ์ไทย อังกฤษ หรือตัวย่อ) ระบบเติมชนิดสัตว์และประเภทโคให้', 'ประเภท OPD บ้านลูกค้า ช่วงเวลา ประเภทงาน สาเหตุของโรค (ไม่เกิน 3) อุบัติการณ์โรค', 'ผู้ร่วมรักษา / นิสิต (ถ้ามี) · ติ๊กมีนิสิต ระบบเติมช่อง การเรียน จากจำนวนสัตว์ของใบให้เอง แก้ตัวเลขเองได้', 'ค่าใช้จ่ายลงให้ตรงช่อง แล้วกด รับเงินสดเต็มจำนวน หรือ ค้างชำระทั้งหมด จนส่วนต่างขึ้น "ตรง"', 'กดบันทึก ตรวจหน้าต่างสรุป แก้จุดสีแดง แล้วกด ยืนยันบันทึก'])}
     ${step('สิ้นเดือน: ตรวจและออกรายงาน', ['<b>รายการ OPD</b>: ไม่เหลือแถวยอดไม่ตรง / ไม่มีหมอ', '<b>เพิ่มเติมข้อมูลรายเดือน</b>: วันทำงาน วันหยุด ผลผลิตที่กรอกเอง', '<b>ต้นทุน</b>: ค่าน้ำมัน ค่าซ่อม เวชภัณฑ์ (บุคลากรต้องใช้รหัสผ่าน)', '<b>PPP</b>: เลือกผู้ช่วยผ่า/ผู้วางยาในตาราง PPP ผ่าตัดให้ครบ', '<b>รายงานอื่นๆ › ตรวจสอบยอด</b>: ทุกแถว "ตรง"', '<b>รายงานประจำเดือน</b>: ดาวน์โหลด Excel (ติ๊กเลือกแผ่นงาน)', '<b>นำเข้าข้อมูล</b>: ดาวน์โหลดไฟล์สำรอง เก็บในไดรฟ์กลาง', '<b>Dashboard</b>: ดาวน์โหลด PDF / PowerPoint สำหรับนำเสนอ'])}
     <div class="card c12"><h3>เกณฑ์ PPP ตั้งแต่ ${mLabel(C.PPP_AUTO_FROM)} (ประกาศข้อ 4.2)</h3><div class="tbl-wrap"><table><thead><tr><th class="l">ช่องเงิน</th><th class="l">PPP ก่อนคูณ Factor</th></tr></thead><tbody>
       ${[['ค่าบริการ', '− 50'], ['ค่าบริการพิเศษ (คลอดยาก/มดลูกบิด/มดลูกทะลัก/กระเพาะพลิกซ้าย/ใส่เฝือก/ล้างแผล)', '× 50%'], ['ค่าบริการนอกเวลา (หลัง 16.30 น.)', 'เต็มจำนวน'], ['ค่าบริการพื้นที่โรคระบาด', '− 100'], ['ค่าปาดแต่งกีบ', '× 30%'], ['ค่าตรวจพิเศษ (US)', '× 50%'], ['เยี่ยมฟาร์ม', '10 บาท × แม่รีด'], ['ค่าผ่าตัด', 'ผู้ผ่า 60% · ผู้ช่วย 30% · ผู้วางยา 10% (ช่องที่ไม่ได้เลือกชื่อ ไม่มีผู้ได้รับ)'], ['ค่ายา · ยานพาหนะ · รับฝาก', 'ไม่คิด']].map(([a, b]) => `<tr><td class="l wrap">${a}</td><td class="l">${b}</td></tr>`).join('')}
@@ -2222,7 +2222,7 @@ function vEntry() {
       <div class="mgrid">${C.MONEY.map(([k, t]) => `<div class="fld"><label for="f_${k}">${t}</label><input type="number" id="f_${k}" data-f="${k}" value="${esc(r[k])}" min="0"></div>`).join('')}</div>
     </div>
     <div class="card c5"><h3>จำนวนตัว</h3>
-      <div class="mgrid">${C.COUNTS.map(([k, t]) => `<div class="fld"><label for="f_${k}">${t}</label><input type="number" id="f_${k}" data-f="${k}" value="${esc(r[k])}" min="0"></div>`).join('')}</div>
+      <div class="mgrid">${C.COUNTS.map(([k, t]) => `<div class="fld"><label for="f_${k}">${t}${k === 'AT' && r.atAuto ? ' <span class="hint">(อัตโนมัติ)</span>' : ''}</label><input type="number" id="f_${k}" data-f="${k}" value="${esc(r[k])}" min="0"></div>`).join('')}</div>
     </div>
     <div class="card c12"><h3>สรุปเงิน</h3>
       <div class="sum-box"><span>รวมทั้งหมด</span><span class="big">${fmt(tot) || 0}</span>
@@ -2260,8 +2260,12 @@ function setField(f, v, rerender = true) {
   if (f === 'AX' && s(v).startsWith('เยี่ยมฟาร์ม')) { r.AY = 4; if (!has(r.K)) r.K = 15; if (n(r.AJ) === 1) delete r.AJ; }
   if (f === 'BR') { const b = breedOf(v); if (b) { r.BR = b[0]; r.J = b[1]; if (b[2]) r.F = b[2]; else { const o = S.ownerMap.get(s(r.B)); if (o && o.k) r.F = o.k; } } }
   if (f === 'B') { const o = S.ownerMap.get(s(v)); const b = breedOf(r.BR); if (o) { r.E = o.p; if (!(b && b[2])) r.F = o.k; if (!b) r.J = C.ownerSpecies(o)[0] || o.s; if (o.d && o.d.slice(0, 7) === S.month) r.AW = 2; } else { delete r.E; if (!b) { delete r.F; delete r.J; } } }
+  if (f === 'AT') delete r.atAuto; else if (r.atAuto) atSync(r);
   if (rerender) scheduleRender();
 }
+// ช่องการเรียน (AT): เติมเองจากจำนวนสัตว์ของใบเมื่อติ๊กมีนิสิต · แก้เองแล้วระบบหยุดเติม
+const atAutoN = r => C.isFarmVisit(r) && n(r.AU) ? n(r.AU) : ['AJ', 'AK', 'AL', 'AM', 'AP', 'AS', 'AU', 'AR'].reduce((a, k) => a + n(r[k]), 0);
+function atSync(r) { if (!(r.stu && r.stu.on)) return; const v = atAutoN(r); if (v > 0) r.AT = v; else delete r.AT; }
 function bindEntry() {
   const form = $('#opdForm'); if (!form) return;
   form.addEventListener('change', e => { const f = e.target.dataset.f; if (!f || f === 'B') return; setField(f, e.target.value); });
@@ -2288,7 +2292,7 @@ function bindEntry() {
   inp.addEventListener('blur', () => { const v = inp.value; setTimeout(() => { box.hidden = true; if (!picked && !isTelQ(v) && s(v) !== s(draft().B)) setField('B', v); }, 180); }); // keep a typed name even if the form re-rendered meanwhile
   box.addEventListener('mousedown', e => { const d = e.target.closest('[data-i]'); if (!d) return; e.preventDefault(); picked = true; box.hidden = true; inp.blur(); setField('B', list[+d.dataset.i].n); });
   const stuSet = (k, v) => { const r = draft(); r.stu = { ...(r.stu || {}) }; if (v === '' || v == null) delete r.stu[k]; else r.stu[k] = v; scheduleRender(); };
-  const so = $('#s_on'); if (so) so.addEventListener('change', e => { const r = draft(); if (e.target.checked) { r.stu = { on: true, yr: 'ปี 6', ...(S.lastStu || {}) }; if (!r.stu.yr) r.stu.yr = 'ปี 6'; delete r.stu.n; } else delete r.stu; scheduleRender(); });
+  const so = $('#s_on'); if (so) so.addEventListener('change', e => { const r = draft(); if (e.target.checked) { r.stu = { on: true, yr: 'ปี 6', ...(S.lastStu || {}) }; if (!r.stu.yr) r.stu.yr = 'ปี 6'; delete r.stu.n; if (!has(r.AT)) { r.atAuto = true; atSync(r); } } else { delete r.stu; if (r.atAuto) { delete r.AT; delete r.atAuto; } } scheduleRender(); });
   const keepStu = () => { const t = draft().stu || {}; S.lastStu = { inst: t.inst, yr: t.yr || 'ปี 6', tc: t.tc }; };
   [['s_inst', 'inst'], ['s_yr', 'yr'], ['s_tc', 'tc']].forEach(([id, k]) => { const el = $('#' + id); if (el) el.addEventListener('change', e => { stuSet(k, k === 'n' ? (e.target.value === '' ? '' : +e.target.value) : s(e.target.value)); keepStu(); }); });
   $$('[data-tc]').forEach(b => b.addEventListener('click', () => { const r = draft(); r.stu = { ...(r.stu || {}) }; const v = b.dataset.tc;
@@ -2520,7 +2524,7 @@ function vFarm() {
     <div class="tbl-wrap"><table><thead><tr><th>#</th><th class="l">รหัส</th><th class="l">ชื่อ</th><th class="l">วันที่เข้า / สถานะ</th><th>แม่รีด</th><th>ปรับยอด</th><th>ค่าบริการ</th><th class="l">สัตวแพทย์</th><th>แห้ง</th><th>ล้วง</th><th>สาว</th><th>ไม่คิดเงิน</th><th class="l">ประเภทวัน</th><th class="l">บ้าน</th><th></th></tr></thead><tbody>
     ${(tm.rows || []).map((x, i) => `<tr>
       <td>${i + 1}</td><td><input type="text" data-tm="${i}:B" value="${esc(x.B)}" style="width:64px"></td><td class="l"><input type="text" data-tm="${i}:name" value="${esc(x.name)}" style="min-width:170px"></td>
-      <td><input type="date" data-tm="${i}:E" value="${esc(x.E)}" style="width:140px"><input type="text" data-tm="${i}:note" value="${esc(x.note)}" placeholder="เว้นเดือน/งด" style="width:120px"></td>
+      <td class="l"><div class="tmdate"><input type="date" data-tm="${i}:E" value="${esc(x.E)}" title="วันที่เข้าฟาร์ม"><input type="text" data-tm="${i}:note" value="${esc(x.note)}" placeholder="สถานะ เช่น เว้นเดือน/งด" title="สถานะ/หมายเหตุ เช่น เว้นเดือน งด"></div></td>
       <td><input type="number" data-tm="${i}:F" value="${esc(x.F)}" style="width:70px"></td><td><input type="number" data-tm="${i}:adj" value="${esc(x.adj)}" title="บวก/ลบค่าบริการ เช่น ยอดค้างจากเดือนก่อน" style="width:76px"></td><td>${fz((x.L ? 0 : n(x.F) * R.tm.rate) + n(x.adj))}</td>
       <td><select data-tm="${i}:H" style="width:110px"><option value=""></option>${vets().map(v => `<option ${s(x.H) === v.key ? 'selected' : ''}>${esc(v.key)}</option>`).join('')}</select></td>
       <td><input type="number" data-tm="${i}:I" value="${esc(x.I)}" style="width:64px"></td><td><input type="number" data-tm="${i}:J" value="${esc(x.J)}" style="width:64px"></td><td><input type="number" data-tm="${i}:K" value="${esc(x.K)}" style="width:64px"></td>
