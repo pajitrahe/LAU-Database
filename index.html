@@ -166,7 +166,7 @@ td .z{color:var(--muted)}
 .muted{color:var(--muted)}
 .empty{padding:28px 12px;text-align:center;color:var(--ink-2)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-.tmdate{display:flex;gap:6px;align-items:center}.tmdate>.thd{width:150px;flex:none}.tmdate>input[type=text]{width:170px;flex:none}.thd{position:relative;display:inline-flex;align-items:center;width:100%}.thd>input[type=text]{width:100%;min-width:132px;padding-right:34px}select.need{border-color:var(--warn,#c47a00);background:color-mix(in srgb,#f0a020 10%,transparent)}.thd-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted,#666);cursor:pointer;padding:4px;line-height:0}.thd-btn:hover{color:var(--accent,#0d6a56)}.thd-native{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+.tmnew{display:flex;align-items:center;gap:4px;font-size:.82em;color:var(--warn,#a86500);margin-bottom:3px;white-space:nowrap}.tmnew input{margin:0}.tmdate{display:flex;gap:6px;align-items:center}.tmdate>.thd{width:150px;flex:none}.tmdate>input[type=text]{width:170px;flex:none}.thd{position:relative;display:inline-flex;align-items:center;width:100%}.thd>input[type=text]{width:100%;min-width:132px;padding-right:34px}select.need{border-color:var(--warn,#c47a00);background:color-mix(in srgb,#f0a020 10%,transparent)}.thd-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted,#666);cursor:pointer;padding:4px;line-height:0}.thd-btn:hover{color:var(--accent,#0d6a56)}.thd-native{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
 tr.auto td{background:color-mix(in srgb,var(--accent,#0d6a56) 5%,transparent)}
 .kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:8px 0}
 .kcard{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--surface);display:flex;flex-direction:column;gap:4px}
@@ -575,9 +575,14 @@ const CORE = (() => {
     return list;
   }
   // เจ้าของรายใหม่ = ใบ OPD ที่ลง บ้านลูกค้า (AW) = 2 ใหม่ + แต่งกีบที่ลง เก่า/ใหม่ (S) = 2 ใหม่ นับชื่อไม่ซ้ำ
-  function newOwnersOf(opd, hoof) {
+  // ตั้งแต่ HOUSE_FROM: รายงานประจำเดือนนับบ้านแต่งกีบเป็นรายใหม่ เมื่อชื่อไม่มีทั้งในทะเบียนงานรักษาและทะเบียนแต่งกีบก่อนเดือนนั้น (D.newHouse)
+  const HOUSE_FROM = '2026-12';
+  // ท่าม่วง: ตั้งแต่ HOUSE_FROM ไม่มีช่องเลือกบ้านแล้ว · สมาชิกที่กด + เพิ่มสมาชิก (ติ๊ก นับเป็นบ้านใหม่) = 2 ที่เหลือ = 1 · เดือนก่อนหน้าใช้ช่อง N เดิม
+  const tmHouse = (x, m) => m >= HOUSE_FROM ? (n(x.N) === 2 ? 2 : 1) : n(x.N);
+  function newOwnersOf(opd, hoof, hS) {
+    hS = hS || (h => n(h.S));
     const fromOpd = [...new Set((opd || []).filter(r => n(r.AW) === 2 && s(r.B)).map(r => s(r.B)))];
-    const fromHoof = [...new Set((hoof || []).filter(h => !h.cont && n(h.S) === 2 && s(h.B)).map(h => s(h.B)))];
+    const fromHoof = [...new Set((hoof || []).filter(h => !h.cont && hS(h) === 2 && s(h.B)).map(h => s(h.B)))];
     const names = [...new Set([...fromOpd, ...fromHoof])];
     return { count: names.length, fromOpd, fromHoof, names };
   }
@@ -640,9 +645,9 @@ const CORE = (() => {
   const NUMERIC_OPD = new Set(['A', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', ...MONEY.map(x => x[0]), 'AG', 'AH', ...COUNTS.map(x => x[0]), 'AW', 'AY', 'AZ']);
   const HOOF_FIELDS = ['A', 'B', 'C', 'D', 'F', 'G', 'H', 'I', 'J', 'K', 'M', 'N', 'O', 'Q', 'S', 'T'];
   const VEHICLES_DEFAULT = [
-    { key: 'B', name: 'กง 1702', fuel: 'ดีเซล' }, { key: 'C', name: 'กต 7061', fuel: 'ดีเซล' }, { key: 'D', name: 'กต 2157', fuel: 'ดีเซล' },
-    { key: 'E', name: 'กน 9671', fuel: 'B10' }, { key: 'F', name: 'บล 9307', fuel: 'แก๊สโซฮอล์ 95' }, { key: 'G', name: 'กบ2273', fuel: 'B10' },
-    { key: 'H', name: 'บห332', fuel: 'ดีเซล' }, { key: 'I', name: 'เครื่องตัดหญ้า', fuel: 'แก๊สโซฮอล์ 95' }, { key: 'J', name: 'เครื่องกำเนิดไฟฟ้า', fuel: 'ดีเซล' },
+    { key: 'B', name: 'กง 1702', fuel: 'ดีเซล', hide: true }, { key: 'C', name: 'กต 7061', fuel: 'ดีเซล' }, { key: 'D', name: 'กต 2157', fuel: 'ดีเซล' },
+    { key: 'E', name: 'กน 9671', fuel: 'B10' }, { key: 'F', name: 'บล 9307', fuel: 'แก๊สโซฮอล์ 95', nc: true }, { key: 'G', name: 'กบ2273', fuel: 'B10' },
+    { key: 'H', name: 'บห332', fuel: 'ดีเซล' }, { key: 'I', name: 'เครื่องตัดหญ้า', fuel: 'แก๊สโซฮอล์ 95', nc: true }, { key: 'J', name: 'เครื่องกำเนิดไฟฟ้า', fuel: 'ดีเซล', nc: true },
   ];
 
   const n = v => { if (v == null || v === '' || v === '-') return 0; const x = typeof v === 'number' ? v : parseFloat(String(v).replace(/,/g, '')); return isNaN(x) ? 0 : x; };
@@ -739,7 +744,7 @@ const CORE = (() => {
     R.tm = {
       F: tmSum('F'), I: tmSum('I'), J: tmSum('J'), K: tmSum('K'), G: sum(tm.rows || [], tmFeeRow),
       visits: tmVisited.length, visitsIn: (tm.rows || []).filter(x => n(x.M) === 1).length, visitsHol: (tm.rows || []).filter(x => n(x.M) === 2).length,
-      oldIn: (tm.rows || []).filter(x => n(x.M) === 1 && n(x.N) === 1).length, newIn: (tm.rows || []).filter(x => n(x.M) === 1 && n(x.N) === 2).length,
+      oldIn: (tm.rows || []).filter(x => n(x.M) === 1 && tmHouse(x, D.month) === 1).length, newIn: (tm.rows || []).filter(x => n(x.M) === 1 && tmHouse(x, D.month) === 2).length,
       chargeable: tmCharge, rate: tmRate, fee: tmFee, consult: n(tm.consult), contract: tmFee + n(tm.consult),
     };
     // ตั้งแต่ พ.ย. 2569 วัวล้วง (ล้วงฟาร์ม/ท่าม่วง/สรุปแม่โค) ไม่นับรวมในจำนวนสัตว์ ยังแสดงเป็นคอลัมน์แยก · เดือนก่อนหน้าใช้สูตรเดิมของไฟล์ Excel
@@ -750,19 +755,21 @@ const CORE = (() => {
 
     // hoof derived
     const hoofL = h => n(h.I) - n(h.K) - n(h.M) - n(h.N);
+    const hAmt = h => n(h.I) + n(h.ZE); // ค่าบริการพื้นที่โรคระบาด (ZE) บวกเพิ่มจากจำนวนเงินรวม ไม่คิด PPP
     const hIn = hoof.filter(h => n(h.F) === 1), hHol = hoof.filter(h => n(h.F) === 2);
+    const hS = typeof D.newHouse === 'function' && D.month >= HOUSE_FROM ? (h => h.cont ? 0 : D.newHouse(h.B) ? 2 : 1) : (h => n(h.S));
     R.hoof = {
-      rows: hoof.length, animals: sum(hoof, h => h.H), amount: sum(hoof, h => h.I), fuel: sum(hoof, h => h.K), trim: sum(hoof, hoofL),
+      rows: hoof.length, animals: sum(hoof, h => h.H), amount: sum(hoof, hAmt), ze: sum(hoof, h => h.ZE), fuel: sum(hoof, h => h.K), trim: sum(hoof, hoofL),
       drug: sum(hoof, h => h.M), consult: sum(hoof, h => h.N), ppp: sum(hoof, h => has(h.pppOv) ? n(h.pppOv) : hoofL(h) * 0.3),
       byProv: [1, 2, 3, 4, 5].map(p => hoof.filter(h => n(h.D) === p).length),
       inRows: hIn.length, holRows: hHol.length, inAnimals: sum(hIn, h => h.H), holAnimals: sum(hHol, h => h.H),
-      inAmount: sum(hIn, h => h.I), holAmount: sum(hHol, h => h.I),
+      inAmount: sum(hIn, hAmt), holAmount: sum(hHol, hAmt),
       byCattle: [1, 2, 3, 4].map(g => sum(hoof.filter(h => n(h.G) === g), h => h.H)),
       cattleDay: { dairyIn: sum(hoof.filter(h => n(h.G) === 1 && n(h.F) === 1), h => h.H), dairyHol: sum(hoof.filter(h => n(h.G) === 1 && n(h.F) === 2), h => h.H), beefIn: sum(hoof.filter(h => n(h.G) === 2 && n(h.F) === 1), h => h.H), beefHol: sum(hoof.filter(h => n(h.G) === 2 && n(h.F) === 2), h => h.H) },
-      revByCattle: [1, 2, 3, 4].map(g => sum(hoof.filter(h => n(h.G) === g), h => h.I)),
-      cash: sum(hoof.filter(h => n(h.O) === 1), h => h.I), credit: sum(hoof.filter(h => n(h.O) === 2), h => h.I),
-      oldIn: hoof.filter(h => n(h.F) === 1 && n(h.S) === 1).length, newIn: hoof.filter(h => n(h.F) === 1 && n(h.S) === 2).length,
-      oldHol: hoof.filter(h => n(h.F) === 2 && n(h.S) === 1).length, newHol: hoof.filter(h => n(h.F) === 2 && n(h.S) === 2).length,
+      revByCattle: [1, 2, 3, 4].map(g => sum(hoof.filter(h => n(h.G) === g), hAmt)),
+      cash: sum(hoof.filter(h => n(h.O) === 1), hAmt), credit: sum(hoof.filter(h => n(h.O) === 2), hAmt),
+      oldIn: hoof.filter(h => n(h.F) === 1 && hS(h) === 1).length, newIn: hoof.filter(h => n(h.F) === 1 && hS(h) === 2).length,
+      oldHol: hoof.filter(h => n(h.F) === 2 && hS(h) === 1).length, newHol: hoof.filter(h => n(h.F) === 2 && hS(h) === 2).length,
       pppByVet: {},
     };
     hoof.forEach(h => { if (s(h.T)) R.hoof.pppByVet[s(h.T)] = (R.hoof.pppByVet[s(h.T)] || 0) + (has(h.pppOv) ? n(h.pppOv) : hoofL(h) * 0.3); });
@@ -823,7 +830,7 @@ const CORE = (() => {
       const rows = [
         mk('อายุรกรรม', opdCat('อายุรกรรม')),
         mk('ศัลยกรรม', opdCat('ศัลยกรรม')),
-        mk('งานแต่งกีบ', { B: sum(hs, h => h.M), D: sum(hs, hoofL), I: sum(hs, h => h.K), K: sum(hs, h => h.N) }),
+        mk('งานแต่งกีบ', { B: sum(hs, h => h.M), D: sum(hs, hoofL), I: sum(hs, h => h.K), J: sum(hs, h => h.ZE), K: sum(hs, h => h.N) }),
         mk('เยี่ยมฟาร์มหนองโพและอื่นๆ', opdCat('เยี่ยมฟาร์ม')),
         mk('เยี่ยมฟาร์มท่าม่วง', withTm ? { K: R.tm.consult, M: R.tm.fee } : {}),
       ];
@@ -907,7 +914,7 @@ const CORE = (() => {
     U.farmPerWork = div(U.farmVisits, work);
     U.hoofPerFarm = div(U.F30, U.hoofCases); U.hoofPerDay = div(U.F30, hoofDays);
     U.inPerWork = div(U.F35, work); U.holPerHol = div(U.F37, hol);
-    U.work = work; U.hol = hol; R.newOwnersAuto = newOwnersOf(opd, hoof); U.newOwnersAuto = R.newOwnersAuto.count; U.newOwners = ms.newOwners != null && ms.newOwners !== '' ? n(ms.newOwners) : U.newOwnersAuto; U.hoofDays = hoofDays;
+    U.work = work; U.hol = hol; R.newOwnersAuto = newOwnersOf(opd, hoof, hS); U.newOwnersAuto = R.newOwnersAuto.count; U.newOwners = ms.newOwners != null && ms.newOwners !== '' ? n(ms.newOwners) : U.newOwnersAuto; U.hoofDays = hoofDays;
     U.summary = { Q35, Q36, R35, R36, S35, S36, T35, T36, U35, U36, V35, V36 };
     R.uniq = U;
 
@@ -998,8 +1005,12 @@ const CORE = (() => {
     Object.entries(fuel).forEach(([day, o]) => { let d = 0; Object.entries(o || {}).forEach(([k, val]) => { const x = n(val); R.fuel.byVehicle[k] = (R.fuel.byVehicle[k] || 0) + x; d += x; }); R.fuel.days[day] = d; R.fuel.total += d; });
     veh.forEach(v => { R.fuel.byType[v.fuel] = (R.fuel.byType[v.fuel] || 0) + (R.fuel.byVehicle[v.key] || 0); });
     // ต้นทุน: บุคลากร (ยอดรวม; รายบุคคลเข้ารหัส) + ยานพาหนะ (น้ำมันจากรายการเติม + ซ่อม/ตรวจสภาพ/ประกัน/ภาษี) + เวชภัณฑ์/วัสดุ · ms.costs = รายการต้นทุนอื่นๆ แบบเดิม (ถ้ามี)
-    { const cd = D.cost || {}; const per = cd.personnel; const vc = Object.values(cd.vehicleCosts || {}); const vs = f => vc.reduce((a, o) => a + n(o && o[f]), 0); const sup = cd.supplies || {};
-      const c = { fuel: R.fuel.total, salary: per ? n(per.salary) : 0, duty: per ? n(per.duty) : 0, ppp: per && per.ppp != null ? n(per.ppp) : R.pppTot.paid, pppCalc: !per, headcount: per ? n(per.headcount) : 0,
+    // รถ/เครื่องยนต์ที่ติด nc (บล 9307 เครื่องตัดหญ้า เครื่องกำเนิดไฟฟ้า) ลงรายงานน้ำมันตามปกติ แต่ไม่คิดในต้นทุนรายเดือน
+    const ncKeys = new Set(veh.filter(v => v.nc).map(v => v.key));
+    R.fuel.nc = [...ncKeys].reduce((a, k) => a + n(R.fuel.byVehicle[k]), 0);
+    { const cd = D.cost || {}; const per = cd.personnel; const vcAll = Object.entries(cd.vehicleCosts || {}); const vc = vcAll.filter(([k]) => !ncKeys.has(k)).map(x => x[1]); const vs = f => vc.reduce((a, o) => a + n(o && o[f]), 0); const sup = cd.supplies || {};
+      const ncOther = vcAll.filter(([k]) => ncKeys.has(k)).reduce((a, [, o]) => a + ['repair', 'inspection', 'insurance', 'tax'].reduce((b, f) => b + n(o && o[f]), 0), 0);
+      const c = { fuel: R.fuel.total - R.fuel.nc, ncTotal: R.fuel.nc + ncOther, salary: per ? n(per.salary) : 0, duty: per ? n(per.duty) : 0, ppp: per && per.ppp != null ? n(per.ppp) : R.pppTot.paid, pppCalc: !per, headcount: per ? n(per.headcount) : 0,
         repair: vs('repair'), inspection: vs('inspection'), insurance: vs('insurance'), tax: vs('tax'), meds: n(sup.meds), cons: n(sup.consumables), hasP: !!per, hasS: sup.meds != null || sup.consumables != null,
         other: (ms.costs || []).reduce((a, x) => a + n(x.amount), 0), lines: ms.costs || [] };
       c.personnel = c.salary + c.duty + c.ppp; c.vfixed = c.inspection + c.insurance + c.tax; c.vehicle = c.fuel + c.repair + c.vfixed; c.supplies = c.meds + c.cons;
@@ -1014,7 +1025,7 @@ const CORE = (() => {
     };
     // daily
     R.daily = {}; opd.forEach(r => { const d = toISO(r.D); if (!d) return; const o = R.daily[d] || (R.daily[d] = { cases: 0, money: 0 }); o.cases++; o.money += rowTotal(r); });
-    hoof.forEach(h => { const d = toISO(h.C); if (!d) return; const o = R.daily[d] || (R.daily[d] = { cases: 0, money: 0 }); o.cases++; o.money += n(h.I); });
+    hoof.forEach(h => { const d = toISO(h.C); if (!d) return; const o = R.daily[d] || (R.daily[d] = { cases: 0, money: 0 }); o.cases++; o.money += hAmt(h); });
 
     /* --- 11. ร่วมรักษา / นิสิต --- */
     const people = {};
@@ -1270,7 +1281,7 @@ const CORE = (() => {
     return { invoices: out, events: evCount, orphan };
   }
 
-  return { surgSplit, PPP_AUTO_FROM, pppAutoMonth, pppAuto, BREED_DEFAULT, breedKey, breedFind, revisitCalc, KPI_DIMS, KPI_DEFS, evalKpis, kpiStatus, setDxRef, parseDxBook, DX_BUILTIN, dxList, dxSuggest, dxNorm, dxKey, dxFind, farmEntries, isFarmVisit, surgEntries, newOwnersOf, HOOF_ANIMAL, fuelDays, parseAddress, fixProvince, PROVINCES, AMPHOE, GROUP_OF, ownerSpecies, parseDebtBook, derive, debtSummary, satang, VET_DEFAULT, DX_REF, ASSIST_DEFAULT, PROV, CATTLE, SPECIES, SPECIES_ORDER, SPECIES_LABEL, DISEASE, AY, AZ, MONEY, COUNTS, OPD_FIELDS, NUMERIC_OPD, HOOF_FIELDS, VEHICLES_DEFAULT, n, has, s, toISO, isWeekend, daysInMonth, revCat, pppRow, rowTotal, rowBalance, compute, parseBook, colIdx, cell, opdToRow };
+  return { tmHouse, HOUSE_FROM, surgSplit, PPP_AUTO_FROM, pppAutoMonth, pppAuto, BREED_DEFAULT, breedKey, breedFind, revisitCalc, KPI_DIMS, KPI_DEFS, evalKpis, kpiStatus, setDxRef, parseDxBook, DX_BUILTIN, dxList, dxSuggest, dxNorm, dxKey, dxFind, farmEntries, isFarmVisit, surgEntries, newOwnersOf, HOOF_ANIMAL, fuelDays, parseAddress, fixProvince, PROVINCES, AMPHOE, GROUP_OF, ownerSpecies, parseDebtBook, derive, debtSummary, satang, VET_DEFAULT, DX_REF, ASSIST_DEFAULT, PROV, CATTLE, SPECIES, SPECIES_ORDER, SPECIES_LABEL, DISEASE, AY, AZ, MONEY, COUNTS, OPD_FIELDS, NUMERIC_OPD, HOOF_FIELDS, VEHICLES_DEFAULT, n, has, s, toISO, isWeekend, daysInMonth, revCat, pppRow, rowTotal, rowBalance, compute, parseBook, colIdx, cell, opdToRow };
 })();
 if (typeof module !== 'undefined') module.exports = CORE;
 </script>
@@ -1423,7 +1434,7 @@ async function defaultRoster() {
 function vCost() {
   ensureFY();
   const R = report(), c = R.costs, rev = R.kpi.revenue; const cd = S.cost || {};
-  const veh = vehicles();
+  const veh = vehShown(R);
   if (CKEY && PDRAFT_M !== S.month) { PDRAFT = null; PDRAFT_M = S.month; (async () => { await loadPeople(S.month); PDRAFT = PEOPLE[S.month] ? PEOPLE[S.month].map(p => ({ ...p })) : await defaultRoster(); PDRAFT.__new = !PEOPLE[S.month]; render(); })(); }
   const all = fyRowsAll();
   const people = () => {
@@ -1444,7 +1455,7 @@ function vCost() {
   };
   const vc = cd.vehicleCosts || {};
   const vrow = v => { const o = vc[v.key] || {}; const f = n(R.fuel.byVehicle[v.key]); const tot = f + VCOST.reduce((a, [k]) => a + n(o[k]), 0);
-    return `<tr><td class="l">${esc(v.name)} <span class="muted">${esc(v.fuel || '')}</span></td><td>${fz(f, 2)}</td>${VCOST.map(([k]) => `<td><input type="number" min="0" step="any" data-vc="${esc(v.key)}:${k}" value="${o[k] == null ? '' : o[k]}" style="width:100px"></td>`).join('')}<td>${fmt(tot, 2)}</td></tr>`; };
+    return `<tr${v.nc ? ' class="muted"' : ''}><td class="l">${esc(v.name)} <span class="muted">${esc(v.fuel || '')}</span>${v.nc ? ' <span class="pill">ไม่คิดในต้นทุน</span>' : ''}</td><td>${fz(f, 2)}</td>${VCOST.map(([k]) => `<td><input type="number" min="0" step="any" data-vc="${esc(v.key)}:${k}" value="${o[k] == null ? '' : o[k]}" style="width:100px"></td>`).join('')}<td>${fmt(tot, 2)}</td></tr>`; };
   const sup = cd.supplies || {};
   return `<section class="sec-h"><h2>ต้นทุน ${mLabel(S.month)}</h2><p>บุคลากร ยานพาหนะ เวชภัณฑ์และวัสดุสิ้นเปลือง</p></section>
   <div class="kpis">
@@ -1461,6 +1472,7 @@ function vCost() {
       <div class="tbl-wrap"><table><thead><tr><th class="l">รถ</th><th>น้ำมัน (จากรายการเติม)</th>${VCOST.map(v => `<th>${v[1]}</th>`).join('')}<th>รวมเดือนนี้</th></tr></thead><tbody>
       ${veh.map(vrow).join('')}<tr class="total"><td class="l">รวม</td><td>${fmt(c.fuel, 2)}</td><td>${fmt(c.repair, 2)}</td><td>${fmt(c.inspection, 2)}</td><td>${fmt(c.insurance, 2)}</td><td>${fmt(c.tax, 2)}</td><td>${fmt(c.vehicle, 2)}</td></tr></tbody></table></div>
       <form id="fVehAdd" class="row" autocomplete="off" style="align-items:flex-end"><div class="fld"><label for="va_name">เพิ่มรถ/เครื่องยนต์ (ชื่อหรือทะเบียน)</label><input type="text" id="va_name" placeholder="เช่น กข 1234 กระบะ"></div><div class="fld"><label for="va_fuel">ชนิดเชื้อเพลิง</label><input type="text" id="va_fuel" list="fuelTypes" style="width:120px"><datalist id="fuelTypes"><option>ดีเซล</option><option>เบนซิน</option><option>แก๊สโซฮอล์</option></datalist></div><button class="btn plain" type="submit">เพิ่ม</button></form>
+      ${c.ncTotal ? `<p class="note">รายการที่ติด "ไม่คิดในต้นทุน" (บล 9307 เครื่องตัดหญ้า เครื่องกำเนิดไฟฟ้า) เดือนนี้ ${fmt(c.ncTotal, 2)} บาท ลงรายงานตามปกติ แต่ไม่รวมในแถวรวมและต้นทุนรายเดือน</p>` : ''}
       <p class="note">ลงยอดตามที่จ่ายจริงในเดือนนั้น เช่น จ่ายประกันภัยทั้งปี 18,000 บาทในเดือน เม.ย. ให้ลง 18,000 ในเดือน เม.ย.</p></div>
     ${fuelCard(R)}
     <div class="card c6"><h3>เวชภัณฑ์และวัสดุสิ้นเปลือง</h3><div class="grid"><div class="fld c6"><label for="sup_meds">เวชภัณฑ์ (บาท)</label><input type="number" min="0" step="any" id="sup_meds" data-sup="meds" value="${sup.meds == null ? '' : sup.meds}"></div><div class="fld c6"><label for="sup_cons">วัสดุสิ้นเปลือง (บาท)</label><input type="number" min="0" step="any" id="sup_cons" data-sup="consumables" value="${sup.consumables == null ? '' : sup.consumables}"></div></div><p class="note">ลงยอดรวมรายเดือน</p></div>
@@ -1563,6 +1575,7 @@ function vHelp() {
   return `<section class="sec-h"><h2>คู่มือการใช้งาน ฉบับธุรการ 101</h2><p>ฉบับย่อในแอป · สารบัญตัวย่อด้านล่างดึงจากรายการพันธุ์ที่ใช้อยู่จริง</p></section>
   <div class="grid">
     ${step('ทุกวัน: ลงใบ OPD', ['เลือกเดือนที่มุมบนให้ตรงกับวันที่ในใบ', 'แท็บ <b>ลงบันทึก OPD</b>: วันที่ เลข OPD สัตวแพทย์ ชื่อเจ้าของ (ไม่พบให้กด เพิ่มเป็นเจ้าของใหม่)', 'ชื่อสัตว์ และพันธุ์สัตว์ (พิมพ์ไทย อังกฤษ หรือตัวย่อ) ระบบเติมชนิดสัตว์และประเภทโคให้', 'ประเภท OPD บ้านลูกค้า ช่วงเวลา ประเภทงาน สาเหตุของโรค (ไม่เกิน 3) อุบัติการณ์โรค', 'ผู้ร่วมรักษา / นิสิต (ถ้ามี) · ติ๊กมีนิสิต ระบบเติมช่อง การเรียน จากจำนวนสัตว์ของใบให้เอง แก้ตัวเลขเองได้', 'ค่าใช้จ่ายลงให้ตรงช่อง แล้วกด รับเงินสดเต็มจำนวน หรือ ค้างชำระทั้งหมด จนส่วนต่างขึ้น "ตรง"', 'กดบันทึก ตรวจหน้าต่างสรุป แก้จุดสีแดง แล้วกด ยืนยันบันทึก'])}
+    ${step('งานแต่งกีบ และทะเบียนเจ้าของแต่งกีบ', ['แท็บ <b>แต่งกีบ › รายการแต่งกีบ</b>: พิมพ์ชื่อเจ้าของ ถ้าพิมพ์ชื่อที่สะกดต่าง ระบบเปลี่ยนเป็นชื่อหลักให้ และเติมจังหวัด ประเภทสัตว์', 'ช่อง เจ้าของ รายใหม่/รายเก่า เลือกเองจาก <b>ทะเบียนเจ้าของแต่งกีบ</b>: มีชื่อตั้งแต่ก่อนเดือนนั้น = รายเก่า', 'ชื่อที่ยังไม่มีในทะเบียน บันทึกแล้วระบบเพิ่มให้ ถ้ามีชื่อในทะเบียนงานรักษา จะดึงที่อยู่ เบอร์โทร มาให้', 'แท็บ <b>ทะเบียนเจ้าของแต่งกีบ</b>: ค้นหา แก้ไข เพิ่มชื่อที่สะกดต่าง นำเข้า/ส่งออก Excel', 'รายงานประจำเดือน (ตั้งแต่ ' + mLabel(C.HOUSE_FROM) + ') นับบ้านลูกค้าใหม่เมื่อชื่อไม่มีทั้งในทะเบียนงานรักษาและทะเบียนแต่งกีบ'])}
     ${step('สิ้นเดือน: ตรวจและออกรายงาน', ['<b>รายการ OPD</b>: ไม่เหลือแถวยอดไม่ตรง / ไม่มีหมอ', '<b>เพิ่มเติมข้อมูลรายเดือน</b>: วันทำงาน วันหยุด ผลผลิตที่กรอกเอง', '<b>ต้นทุน</b>: ค่าน้ำมัน ค่าซ่อม เวชภัณฑ์ (บุคลากรต้องใช้รหัสผ่าน)', '<b>PPP</b>: เลือกผู้ช่วยผ่า/ผู้วางยาในตาราง PPP ผ่าตัดให้ครบ', '<b>รายงานอื่นๆ › ตรวจสอบยอด</b>: ทุกแถว "ตรง"', '<b>รายงานประจำเดือน</b>: ดาวน์โหลด Excel (ติ๊กเลือกแผ่นงาน)', '<b>นำเข้าข้อมูล</b>: ดาวน์โหลดไฟล์สำรอง เก็บในไดรฟ์กลาง', '<b>Dashboard</b>: ดาวน์โหลด PDF / PowerPoint สำหรับนำเสนอ'])}
     <div class="card c12"><h3>เกณฑ์ PPP ตั้งแต่ ${mLabel(C.PPP_AUTO_FROM)} (ประกาศข้อ 4.2)</h3><div class="tbl-wrap"><table><thead><tr><th class="l">ช่องเงิน</th><th class="l">PPP ก่อนคูณ Factor</th></tr></thead><tbody>
       ${[['ค่าบริการ', '− 50'], ['ค่าบริการพิเศษ (คลอดยาก/มดลูกบิด/มดลูกทะลัก/กระเพาะพลิกซ้าย/ใส่เฝือก/ล้างแผล)', '× 50%'], ['ค่าบริการนอกเวลา (หลัง 16.30 น.)', 'เต็มจำนวน'], ['ค่าบริการพื้นที่โรคระบาด', '− 100'], ['ค่าปาดแต่งกีบ', '× 30%'], ['ค่าตรวจพิเศษ (US)', '× 50%'], ['เยี่ยมฟาร์ม', '10 บาท × แม่รีด'], ['ค่าผ่าตัด', 'ผู้ผ่า 60% · ผู้ช่วย 30% · ผู้วางยา 10% (ช่องที่ไม่ได้เลือกชื่อ ไม่มีผู้ได้รับ)'], ['ค่ายา · ยานพาหนะ · รับฝาก', 'ไม่คิด']].map(([a, b]) => `<tr><td class="l wrap">${a}</td><td class="l">${b}</td></tr>`).join('')}
@@ -1919,7 +1932,7 @@ const S = {
   fy: null,
 };
 try { const v = localStorage.getItem('lam-view'); if (v) S.view = v; const m = localStorage.getItem('lam-month'); if (m) S.month = m; } catch (e) {}
-const MEM = { invoices: {}, owners: {}, opd: {}, hoof: {}, farm: {}, tm: {}, months: {}, config: {}, dxref: {}, costs: {} };
+const MEM = { invoices: {}, owners: {}, hoofowners: {}, opd: {}, hoof: {}, farm: {}, tm: {}, months: {}, config: {}, dxref: {}, costs: {} };
 
 const vets = () => (S.config.vets && S.config.vets.length ? S.config.vets : C.VET_DEFAULT);
 const breeds = () => { const L = S.config && Array.isArray(S.config.breeds) && S.config.breeds.length ? S.config.breeds : null; if (!L) return C.BREED_DEFAULT;
@@ -1933,7 +1946,11 @@ const institutions = () => (S.config.institutions && S.config.institutions.lengt
 const dxRef = t => C.dxFind(t, S.config && S.config.dxAlias);
 const dxHint = t => { const d = dxRef(t); return d ? `<span class="pill good">อยู่ในรายชื่อโรค</span> ${d[0] !== s(t) ? esc(d[0]) + ' · ' : ''}${esc(d[1])} · ระบบ${esc(d[3])}` : s(t) ? '<span class="pill warn">ไม่อยู่ในรายชื่อโรค</span> ตรวจตัวสะกด หรือเลือกจากรายการ' : ''; };
 const monthVets = () => { const mv = (S.mset && S.mset.vets) || []; const base = vets(); if (!mv.length) return base; const out = base.slice(); mv.forEach(v => { if (!out.some(x => x.key === v.key)) out.push(v); }); return out.map(v => { const m = mv.find(x => x.key === v.key); return m ? { ...v, factor: m.factor, status: m.status, ppp: m.ppp } : v; }); };
-const vehicles = () => (S.config.vehicles && S.config.vehicles.length ? S.config.vehicles : C.VEHICLES_DEFAULT);
+const VEH_HIDE = ['กง1702'], VEH_NC = ['บล9307', 'เครื่องตัดหญ้า', 'เครื่องกำเนิดไฟฟ้า'];
+const vkey = x => s(x).replace(/\s+/g, '');
+// hide = เอาออกจากรายการลงข้อมูล (ยังแสดงในเดือนที่มีข้อมูลเดิม) · nc = ลงรายงานน้ำมันแต่ไม่คิดในต้นทุนรายเดือน
+const vehicles = () => (S.config.vehicles && S.config.vehicles.length ? S.config.vehicles : C.VEHICLES_DEFAULT).map(v => ({ ...v, hide: v.hide != null ? v.hide : VEH_HIDE.includes(vkey(v.name)), nc: v.nc != null ? v.nc : VEH_NC.includes(vkey(v.name)) }));
+const vehShown = R => vehicles().filter(v => !v.hide || n(R && R.fuel && R.fuel.byVehicle[v.key]));
 
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => t.hidden = true, ms); }
 function setSync(txt, cls) { const e = $('#syncState'); e.textContent = txt; e.className = 'pill ' + (cls || ''); }
@@ -1957,6 +1974,7 @@ function refreshMem() {
   S.inv = Object.entries(MEM.invoices).map(([k, v]) => ({ ...v, _id: k }));
   S.tm = MEM.tm[m] || null; S.mset = MEM.months[m] || {}; S.config = MEM.config.main || {}; S.cost = MEM.costs[m] || {}; S.costlock = MEM.config.costlock || null;
   setOwners(Object.entries(MEM.owners).map(([k, v]) => ({ id: k, items: v.items || [] })));
+  setHoofOwners(Object.entries(MEM.hoofowners).map(([k, v]) => ({ id: k, items: v.items || [] })));
   applyDxDocs(Object.entries(MEM.dxref).map(([id, data]) => ({ id, data })));
   sortRows(); render();
 }
@@ -1964,7 +1982,37 @@ function setOwners(chunks) {
   S.chunks = {}; const all = [];
   chunks.forEach(c => { S.chunks[c.id] = c.items; c.items.forEach((o, i) => all.push({ ...o, _c: c.id, _i: i })); });
   all.sort((a, b) => a.n.localeCompare(b.n, 'th'));
-  S.owners = all; S.ownerMap = new Map(all.map(o => [o.n, o]));
+  S.owners = all; S.ownerMap = new Map(all.map(o => [o.n, o])); S.ownerNorm = new Map(all.map(o => [nz(o.n), o]));
+}
+/* ---------------- ทะเบียนเจ้าของงานแต่งกีบ (แยกจากทะเบียนงานรักษา) ---------------- */
+function nz(x) { return s(x).replace(/\s+/g, ' '); }
+function setHoofOwners(chunks) {
+  S.hchunks = {}; const all = [];
+  chunks.forEach(c => { S.hchunks[c.id] = c.items; c.items.forEach((o, i) => all.push({ ...o, _c: c.id, _i: i })); });
+  all.sort((a, b) => a.n.localeCompare(b.n, 'th'));
+  S.hoofOwners = all; S.hoofMap = new Map(); all.forEach(o => [o.n, ...(o.al || [])].forEach(x => { if (nz(x)) S.hoofMap.set(nz(x), o); }));
+}
+const hoofOwnerOf = nm => (S.hoofMap && nz(nm) && S.hoofMap.get(nz(nm))) || null;
+const treatOwnerOf = nm => S.ownerMap.get(s(nm)) || (S.ownerNorm && S.ownerNorm.get(nz(nm))) || null;
+// งานแต่งกีบ: รายใหม่ = ยังไม่มีในทะเบียนแต่งกีบก่อนเดือนของรายการ (1 รายเก่า · 2 รายใหม่)
+const hoofNewOf = (nm, date) => { const o = hoofOwnerOf(nm); const m = s(date || S.month).slice(0, 7); return o && (!o.d || o.d.slice(0, 7) < m) ? 1 : 2; };
+// รายงานประจำเดือน: รายใหม่ = ไม่มีชื่อทั้งในทะเบียนงานรักษาและทะเบียนแต่งกีบก่อนเดือนนั้น
+const houseNewFn = m => nm => { const ho = hoofOwnerOf(nm); if (ho && (!ho.d || ho.d.slice(0, 7) < m)) return false;
+  return ![nm, ...(ho ? [ho.n, ...(ho.al || [])] : [])].some(x => { const t = treatOwnerOf(x); return t && (!t.d || t.d.slice(0, 7) < m); }); };
+async function saveHoofOwner(o, prevName) {
+  const items = { ...(S.hchunks || {}) }; let cid = null;
+  if (prevName) { const old = (S.hoofOwners || []).find(x => x.n === prevName); if (old) cid = old._c; }
+  if (!prevName && hoofOwnerOf(o.n)) { toast('มีชื่อนี้ในทะเบียนแต่งกีบแล้ว'); return false; }
+  if (cid) { await put('hoofowners', cid, { items: items[cid].map(x => x.n === prevName ? o : x) }); }
+  else { const ids = Object.keys(items).sort(); let last = ids[ids.length - 1]; if (!last || items[last].length >= 450) { last = 'c' + String(ids.length).padStart(3, '0'); items[last] = []; } await put('hoofowners', last, { items: [...items[last], o] }); }
+  return true;
+}
+// สร้างรายการทะเบียนแต่งกีบจากชื่อในรายการแต่งกีบ ดึงข้อมูลจากทะเบียนงานรักษาถ้าชื่อตรงกัน
+function hoofOwnerFrom(h) {
+  const t = treatOwnerOf(h.B); const g = n(h.G); const sp = g === 3 ? 5 : g === 4 ? 3 : 1;
+  const base = t ? { n: t.n, p: t.p, pv: t.pv, ap: t.ap, tb: t.tb, a: t.a, t: t.t, z: t.z, k: t.k, s: t.s, ss: t.ss } : { n: s(h.B), p: n(h.D) || 5, pv: C.PROV[n(h.D)] && n(h.D) < 5 ? C.PROV[n(h.D)] : '', k: g === 1 ? 1 : g === 2 ? 2 : 3, s: sp, ss: [sp] };
+  if (t && nz(t.n) !== nz(h.B)) base.al = [s(h.B)];
+  return { ...base, d: h.C || S.month + '-01', last: h.C || '' };
 }
 function sortRows() {
   const key = r => (r.D || '') + String(n(r.seq) || 0).padStart(6, '0') + (r._id || '');
@@ -2017,10 +2065,10 @@ function enrich(r) {
   return x;
 }
 function monthData(m) {
-  return { month: m || S.month, opd: S.opd.map(enrich), hoof: S.hoof, farm: S.farm, tm: S.tm || { rows: [] }, mset: S.mset || {}, vets: monthVets(), vehicles: vehicles(), cost: S.cost || {}, farmArea: (S.config && S.config.farmArea) || {}, dxAlias: (S.config && S.config.dxAlias) || {} };
+  return { newHouse: houseNewFn(m || S.month), month: m || S.month, opd: S.opd.map(enrich), hoof: S.hoof, farm: S.farm, tm: S.tm || { rows: [] }, mset: S.mset || {}, vets: monthVets(), vehicles: vehicles(), cost: S.cost || {}, farmArea: (S.config && S.config.farmArea) || {}, dxAlias: (S.config && S.config.dxAlias) || {} };
 }
 let _rc = null, _rk = '';
-function report() { const k = (S.dxVer || 0) + '|' + S.month + S.opd.length + JSON.stringify([S.opd, S.hoof, S.farm, S.tm, S.mset, S.config, S.cost]).length; if (_rk !== k || !_rc) { _rc = C.compute(monthData()); _rk = k; } return _rc; }
+function report() { const k = (S.dxVer || 0) + '|' + S.month + S.opd.length + JSON.stringify([S.opd, S.hoof, S.farm, S.tm, S.mset, S.config, S.cost]).length + '|' + (S.hoofOwners || []).length + '|' + S.owners.length; if (_rk !== k || !_rc) { _rc = C.compute(monthData()); _rk = k; } return _rc; }
 
 /* ---------------- render dispatcher ---------------- */
 function focusKey(el) {
@@ -2034,7 +2082,7 @@ function render() {
   const main = $('#main');
   const f = { debt: vDebt, dash: vDash, entry: vEntry, list: vList, hoof: vHoof, farm: vFarm, monthly: vMonthly, report: vReport, owners: vOwners, io: vIO, cost: vCost, ppp: vPpp, other: vOther, help: vHelp }[S.view] || vDash;
   const ae = document.activeElement; const key = focusKey(ae);
-  const aval = key && ae.id !== 'f_BR' && ae.type !== 'checkbox' && ae.tagName !== 'SELECT' ? ae.value : null;
+  const aval = key && ae.id !== 'f_BR' && ae.id !== 'h_B' && ae.type !== 'checkbox' && ae.tagName !== 'SELECT' ? ae.value : null;
   let ss = null, se = null; try { ss = ae.selectionStart; se = ae.selectionEnd; } catch (e) {}
   const keepScroll = window.scrollY;
   try { main.innerHTML = f(); } catch (e) { console.error(e); main.innerHTML = `<div class="notice bad">แสดงหน้านี้ไม่ได้: ${esc(e.message)}</div>`; }
@@ -2147,7 +2195,7 @@ async function loadFY(silent) {
       months.forEach(m => { by[m].tm = MEM.tm[m] || null; by[m].mset = MEM.months[m] || {}; by[m].cost = MEM.costs[m] || {}; });
     }
   } catch (e) { toast('โหลดไม่สำเร็จ: ' + (e.message || e.code)); return; }
-  const rows = months.map(m => { const d = by[m]; if (!d.opd.length && !d.hoof.length && !d.farm.length && !d.tm) return null; return C.compute({ dxAlias: (S.config && S.config.dxAlias) || {}, farmArea: (S.config && S.config.farmArea) || {}, month: m, opd: d.opd.map(enrich), hoof: d.hoof, farm: d.farm, tm: d.tm || { rows: [] }, mset: d.mset, cost: d.cost, vets: (d.mset.vets && d.mset.vets.length) ? d.mset.vets : vets(), vehicles: vehicles() }); });
+  const rows = months.map(m => { const d = by[m]; if (!d.opd.length && !d.hoof.length && !d.farm.length && !d.tm) return null; return C.compute({ newHouse: houseNewFn(m), dxAlias: (S.config && S.config.dxAlias) || {}, farmArea: (S.config && S.config.farmArea) || {}, month: m, opd: d.opd.map(enrich), hoof: d.hoof, farm: d.farm, tm: d.tm || { rows: [] }, mset: d.mset, cost: d.cost, vets: (d.mset.vets && d.mset.vets.length) ? d.mset.vets : vets(), vehicles: vehicles() }); });
   S.fy = { fy, months, rows, raw: by, at: Date.now() }; render();
 }
 
@@ -2259,7 +2307,7 @@ function setField(f, v, rerender = true) {
   if (f === 'AX2' || f === 'AX3') { const d = dxRef(v); if (d && d[2] && !['K', 'L', 'M', 'N'].some(k => n(r[k]) === d[2])) { const k = ['L', 'M', 'N'].find(k => !has(r[k])); if (k) r[k] = d[2]; } }
   if (f === 'AX' && s(v).startsWith('เยี่ยมฟาร์ม')) { r.AY = 4; if (!has(r.K)) r.K = 15; if (n(r.AJ) === 1) delete r.AJ; }
   if (f === 'BR') { const b = breedOf(v); if (b) { r.BR = b[0]; r.J = b[1]; if (b[2]) r.F = b[2]; else { const o = S.ownerMap.get(s(r.B)); if (o && o.k) r.F = o.k; } } }
-  if (f === 'B') { const o = S.ownerMap.get(s(v)); const b = breedOf(r.BR); if (o) { r.E = o.p; if (!(b && b[2])) r.F = o.k; if (!b) r.J = C.ownerSpecies(o)[0] || o.s; if (o.d && o.d.slice(0, 7) === S.month) r.AW = 2; } else { delete r.E; if (!b) { delete r.F; delete r.J; } } }
+  if (f === 'B') { const o = S.ownerMap.get(s(v)); const b = breedOf(r.BR); if (o) { r.E = o.p; if (!(b && b[2])) r.F = o.k; if (!b) r.J = C.ownerSpecies(o)[0] || o.s; if (S.month >= C.HOUSE_FROM) r.AW = !o.d || o.d.slice(0, 7) < S.month ? 1 : 2; /* ใบ OPD ดูเฉพาะทะเบียนงานรักษา */ else if (o.d && o.d.slice(0, 7) === S.month) r.AW = 2; } else { delete r.E; if (!b) { delete r.F; delete r.J; } } }
   if (f === 'AT') delete r.atAuto; else if (r.atAuto) atSync(r);
   if (rerender) scheduleRender();
 }
@@ -2458,7 +2506,13 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => { if (e.target.id === 'q_vet') { listVet = e.target.value; render(); } });
 
 /* ======================= HOOF ======================= */
+const HSUBS = [['list', 'รายการแต่งกีบ'], ['owners', 'ทะเบียนเจ้าของแต่งกีบ']];
 function vHoof() {
+  const tabs = `<div class="subtabs">${HSUBS.map(([k, t]) => `<button data-hsub="${k}" aria-pressed="${(S.hoofSub || 'list') === k}">${t}${k === 'owners' ? ` <span class="k">${fmt((S.hoofOwners || []).length)}</span>` : ''}</button>`).join('')}</div>`;
+  if (S.hoofSub === 'owners') return tabs + vHoofOwners();
+  return tabs + vHoofList();
+}
+function vHoofList() {
   const R = report(), H = R.hoof;
   const h = S.hoofEdit || { C: S.month === todayISO().slice(0, 7) ? todayISO() : S.month + '-01', F: 1, G: 1, O: 1, S: 1 };
   const L = R.hoofL(h);
@@ -2468,7 +2522,7 @@ function vHoof() {
   <form id="hoofForm" class="card" autocomplete="off"><h3>${h._id ? 'แก้ไขรายการ' : 'เพิ่มรายการแต่งกีบ'}</h3>
     <div class="grid">
       <div class="fld c2"><label for="h_C">วันที่</label><input type="date" id="h_C" data-h="C" value="${esc(h.C)}"></div>
-      <div class="fld c4"><label for="h_B">ชื่อเจ้าของ/ฟาร์ม</label><input type="text" id="h_B" data-h="B" value="${esc(h.B)}" list="ownList"></div>
+      <div class="fld c4"><label for="h_B">ชื่อเจ้าของ/ฟาร์ม</label><input type="text" id="h_B" data-h="B" value="${esc(h.B)}" list="hownList">${s(h.B) && !h.cont ? (() => { const ho = hoofOwnerOf(h.B); const t0 = treatOwnerOf(h.B); return ho ? `<span class="hint">ในทะเบียนแต่งกีบ · แต่งกีบครั้งแรก ${dTh(ho.d) || '—'}</span>` : `<span class="hint"><span class="pill warn">ยังไม่มีในทะเบียนแต่งกีบ</span> บันทึกแล้วระบบเพิ่มให้${t0 ? ' (ดึงข้อมูลจากทะเบียนงานรักษา)' : ''}</span>`; })() : ''}</div>
       <div class="fld c2"><label for="h_D">จังหวัด</label><select id="h_D" data-h="D"><option value="">${h.cont ? '(บรรทัดต่อ)' : '—'}</option>${Object.entries(C.PROV).map(([k, t]) => `<option value="${k}" ${n(h.D) === +k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="fld c2"><label for="h_F">ประเภทวัน</label><select id="h_F" data-h="F"><option value="1" ${n(h.F) === 1 ? 'selected' : ''}>วันทำการ</option><option value="2" ${n(h.F) === 2 ? 'selected' : ''}>วันหยุด</option></select></div>
       <div class="fld c2"><label for="h_G">ประเภทสัตว์</label><select id="h_G" data-h="G">${Object.entries(C.HOOF_ANIMAL).map(([k, t]) => `<option value="${k}" ${n(h.G) === +k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -2477,10 +2531,11 @@ function vHoof() {
       <div class="fld c2"><label for="h_K">ค่าระยะทาง/น้ำมัน</label><input type="number" id="h_K" data-h="K" value="${esc(h.K)}"></div>
       <div class="fld c2"><label for="h_M">ค่ายา/รองเท้า</label><input type="number" id="h_M" data-h="M" value="${esc(h.M)}"></div>
       <div class="fld c2"><label for="h_N">ค่าปรึกษา</label><input type="number" id="h_N" data-h="N" value="${esc(h.N)}"></div>
+      <div class="fld c2"><label for="h_ZE">ค่าบริการพื้นที่โรคระบาด</label><input type="number" id="h_ZE" data-h="ZE" value="${esc(h.ZE)}" title="บวกเพิ่มจากจำนวนเงินรวม ไม่คิด PPP"><span class="hint">บวกเพิ่มจากเงินรวม ไม่คิด PPP</span></div>
       <div class="fld c2"><span class="lab">ค่าแต่งกีบ (คำนวณ)</span><b class="mono" style="padding:7px 0">${fmt(L)}</b></div>
       <div class="fld c2"><label for="h_O">การชำระ</label><select id="h_O" data-h="O"><option value="1" ${n(h.O) === 1 ? 'selected' : ''}>เงินสด</option><option value="2" ${n(h.O) === 2 ? 'selected' : ''}>เงินเชื่อ</option></select></div>
       ${n(h.O) === 2 ? `<div class="fld c2"><label for="h_INV">เลขที่ใบแจ้งหนี้ (INV)</label><input type="text" id="h_INV" data-h="INV" value="${esc(h.INV)}" placeholder="INV69-0123" autocomplete="off">${invTaken(h.INV, h.B) ? `<span class="note" style="color:var(--bad)">ซ้ำกับลูกหนี้ ${esc(invTaken(h.INV, h.B).customer)}</span>` : ''}${(() => { const x = invShared(h.INV, h.B, 'hoof', h._id); return x ? `<span class="note">รวมกับใบแจ้งหนี้เดิม ${x.others.length} ใบ</span>` : ''; })()}</div>` : ''}
-      <div class="fld c2"><label for="h_S">เจ้าของ</label><select id="h_S" data-h="S"><option value="">${h.cont ? '(บรรทัดต่อ)' : '—'}</option><option value="1" ${n(h.S) === 1 ? 'selected' : ''}>รายเก่า</option><option value="2" ${n(h.S) === 2 ? 'selected' : ''}>รายใหม่</option></select></div>
+      <div class="fld c2"><label for="h_S">เจ้าของ <span class="hint">(อัตโนมัติ)</span></label><select id="h_S" data-h="S" title="รายใหม่ = ยังไม่มีชื่อในทะเบียนแต่งกีบก่อนเดือนนี้"><option value="">${h.cont ? '(บรรทัดต่อ)' : '—'}</option><option value="1" ${n(h.S) === 1 ? 'selected' : ''}>รายเก่า</option><option value="2" ${n(h.S) === 2 ? 'selected' : ''}>รายใหม่</option></select></div>
       <div class="fld c2"><label for="h_T">สัตวแพทย์ (PPP 30%)</label><select id="h_T" data-h="T"><option value="">—</option>${vets().map(v => `<option ${s(h.T) === v.key ? 'selected' : ''}>${esc(v.key)}</option>`).join('')}</select></div>
       <div class="fld c2"><label for="h_Q">เลขที่ใบเสร็จ</label><input type="text" id="h_Q" data-h="Q" value="${esc(h.Q)}"></div>
       <div class="fld c4"><label for="h_J">หมายเหตุ</label><input type="text" id="h_J" data-h="J" value="${esc(h.J)}"></div>
@@ -2488,10 +2543,10 @@ function vHoof() {
     </div>
     <div class="row end">${h._id ? '<button type="button" class="btn danger" data-act="delhoof">ลบ</button><span class="sp"></span>' : ''}<button type="button" class="btn plain" data-act="newhoof">ล้าง</button><button type="submit" class="btn">${h._id ? 'บันทึกการแก้ไข' : 'เพิ่มรายการ'}</button></div>
   </form>
-  <datalist id="ownList">${S.owners.slice(0, 3000).map(o2 => `<option value="${esc(o2.n)}">`).join('')}</datalist>
-  <div class="tbl-wrap"><table><thead><tr><th>#</th><th class="l">วันที่</th><th class="l">เจ้าของ</th><th class="l">จังหวัด</th><th class="l">วัน</th><th class="l">ประเภทสัตว์</th><th>ตัว</th><th>เงินรวม</th><th>ระยะทาง</th><th>ค่าแต่งกีบ</th><th>ยา/รองเท้า</th><th>ปรึกษา</th><th class="l">ชำระ</th><th class="l">หมอ</th><th>PPP</th></tr></thead><tbody>
-  ${S.hoof.map((x, i) => `<tr class="click" data-hedit="${x._id}"><td>${x.cont ? '↳' : i + 1}</td><td class="l">${dTh(x.C)}</td><td class="l">${esc(x.B)}</td><td class="l">${esc(C.PROV[n(x.D)] || '')}</td><td class="l">${n(x.F) === 2 ? 'หยุด' : 'ทำการ'}</td><td class="l">${esc(C.HOOF_ANIMAL[n(x.G)] || '')}</td><td>${fz(x.H)}</td><td>${fz(x.I)}</td><td>${fz(x.K)}</td><td>${fz(R.hoofL(x))}</td><td>${fz(x.M)}</td><td>${fz(x.N)}</td><td class="l">${n(x.O) === 2 ? 'เชื่อ' : 'สด'}</td><td class="l">${esc(x.T)}</td><td>${fz(s(x.T) ? R.hoofL(x) * .3 : 0)}</td></tr>`).join('') || '<tr><td colspan="15" class="empty">ยังไม่มีรายการ</td></tr>'}
-  <tr class="total"><td></td><td class="l" colspan="5">รวม</td><td>${fmt(H.animals)}</td><td>${fmt(H.amount)}</td><td>${fmt(H.fuel)}</td><td>${fmt(H.trim)}</td><td>${fmt(H.drug)}</td><td>${fmt(H.consult)}</td><td></td><td></td><td>${fmt(Object.values(H.pppByVet).reduce((a, b) => a + b, 0))}</td></tr>
+  <datalist id="hownList">${[...new Set([...(S.hoofOwners || []).map(o2 => o2.n), ...S.owners.slice(0, 3000).map(o2 => o2.n)])].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+  <div class="tbl-wrap"><table><thead><tr><th>#</th><th class="l">วันที่</th><th class="l">เจ้าของ</th><th class="l">จังหวัด</th><th class="l">วัน</th><th class="l">ประเภทสัตว์</th><th>ตัว</th><th>เงินรวม</th><th>ระยะทาง</th><th>ค่าแต่งกีบ</th><th>ยา/รองเท้า</th><th>ปรึกษา</th><th>พื้นที่โรคระบาด</th><th class="l">ชำระ</th><th class="l">หมอ</th><th>PPP</th></tr></thead><tbody>
+  ${S.hoof.map((x, i) => `<tr class="click" data-hedit="${x._id}"><td>${x.cont ? '↳' : i + 1}</td><td class="l">${dTh(x.C)}</td><td class="l">${esc(x.B)}</td><td class="l">${esc(C.PROV[n(x.D)] || '')}</td><td class="l">${n(x.F) === 2 ? 'หยุด' : 'ทำการ'}</td><td class="l">${esc(C.HOOF_ANIMAL[n(x.G)] || '')}</td><td>${fz(x.H)}</td><td>${fz(x.I)}</td><td>${fz(x.K)}</td><td>${fz(R.hoofL(x))}</td><td>${fz(x.M)}</td><td>${fz(x.N)}</td><td>${fz(x.ZE)}</td><td class="l">${n(x.O) === 2 ? 'เชื่อ' : 'สด'}</td><td class="l">${esc(x.T)}</td><td>${fz(s(x.T) ? R.hoofL(x) * .3 : 0)}</td></tr>`).join('') || '<tr><td colspan="16" class="empty">ยังไม่มีรายการ</td></tr>'}
+  <tr class="total"><td></td><td class="l" colspan="5">รวม</td><td>${fmt(H.animals)}</td><td>${fmt(H.amount)}</td><td>${fmt(H.fuel)}</td><td>${fmt(H.trim)}</td><td>${fmt(H.drug)}</td><td>${fmt(H.consult)}</td><td>${fmt(H.ze)}</td><td></td><td></td><td>${fmt(Object.values(H.pppByVet).reduce((a, b) => a + b, 0))}</td></tr>
   </tbody></table></div>`;
 }
 document.addEventListener('change', e => {
@@ -2501,14 +2556,17 @@ document.addEventListener('change', e => {
   const v = e.target.value; const numeric = !['B', 'C', 'J', 'Q', 'T', 'INV'].includes(k);
   if (v === '') delete h[k]; else h[k] = numeric ? +v : v;
   if (k === 'C') h.F = C.isWeekend(v) ? 2 : 1;
-  if (k === 'B') { const o = S.ownerMap.get(s(v)); if (o && !h.cont) { h.D = o.p; const sp = C.ownerSpecies(o); h.G = o.k === 1 || o.k === 2 ? o.k : sp.includes(5) ? 3 : sp.includes(3) ? 4 : (sp.includes(1) ? 1 : h.G); } }
+  if (k === 'B') { const ho = hoofOwnerOf(v); if (ho && nz(ho.n) !== nz(v)) h.B = ho.n; const o = ho || treatOwnerOf(h.B); if (o && !h.cont) { h.D = o.p; const sp = C.ownerSpecies(o); h.G = o.k === 1 || o.k === 2 ? o.k : sp.includes(5) ? 3 : sp.includes(3) ? 4 : (sp.includes(1) ? 1 : h.G); } }
+  if ((k === 'B' || k === 'C') && s(h.B) && !h.cont) h.S = hoofNewOf(h.B, h.C);
   scheduleRender();
 });
 document.addEventListener('submit', async e => {
   if (e.target.id === 'hoofForm') {
     e.preventDefault(); const h = S.hoofEdit; if (!h || !s(h.B) || !n(h.H)) { toast('กรอกชื่อเจ้าของและจำนวนตัว'); return; }
-    const id = h._id || uid(); const doc = { ...h, m: S.month }; if (!h._id) doc.seq = Date.now(); if (n(doc.O) === 2 && s(doc.INV)) doc.INV = invNorm(doc.INV); else delete doc.INV;
-    try { await put('hoof', id, doc); await hoofInv(doc, id); toast('บันทึกแล้ว'); S.hoofEdit = { C: h.C, F: h.F, G: 1, O: 1, S: 1 }; render(); } catch (err) { toast('บันทึกไม่สำเร็จ: ' + (err.message || err.code)); }
+    const id = h._id || uid(); const doc = { ...h, m: S.month }; { const ho = hoofOwnerOf(doc.B); if (ho) doc.B = ho.n; } if (!h._id) doc.seq = Date.now(); if (n(doc.O) === 2 && s(doc.INV)) doc.INV = invNorm(doc.INV); else delete doc.INV;
+    try { await put('hoof', id, doc); await hoofInv(doc, id);
+      if (!doc.cont) { const ho = hoofOwnerOf(doc.B); if (!ho) await saveHoofOwner(hoofOwnerFrom(doc)); else if (s(doc.C) > s(ho.last)) await saveHoofOwner({ ...ho, last: doc.C }, ho.n); }
+      toast('บันทึกแล้ว'); S.hoofEdit = { C: h.C, F: h.F, G: 1, O: 1, S: 1 }; render(); } catch (err) { toast('บันทึกไม่สำเร็จ: ' + (err.message || err.code)); }
   }
 });
 
@@ -2521,16 +2579,16 @@ function vFarm() {
     <label>ค่าบริการ/แม่รีด <input type="number" data-tmset="rate" value="${esc(has(tm.rate) ? tm.rate : 20)}" style="width:90px"></label>
     <label>ค่าดำเนินการทีมที่ปรึกษา <input type="number" data-tmset="consult" value="${esc(tm.consult)}" style="width:120px"></label>
     ${!(tm.rows || []).length ? '<button class="btn sm" data-act="tmcopy">คัดลอกรายชื่อสมาชิกจากเดือนก่อน</button>' : ''}<button class="btn sm plain" data-act="tmadd">+ เพิ่มสมาชิก</button></div>
-    <div class="tbl-wrap"><table><thead><tr><th>#</th><th class="l">รหัส</th><th class="l">ชื่อ</th><th class="l">วันที่เข้า / สถานะ</th><th>แม่รีด</th><th>ปรับยอด</th><th>ค่าบริการ</th><th class="l">สัตวแพทย์</th><th>แห้ง</th><th>ล้วง</th><th>สาว</th><th>ไม่คิดเงิน</th><th class="l">ประเภทวัน</th><th class="l">บ้าน</th><th></th></tr></thead><tbody>
+    <div class="tbl-wrap"><table><thead><tr><th>#</th><th class="l">รหัส</th><th class="l">ชื่อ</th><th class="l">วันที่เข้า / สถานะ</th><th>แม่รีด</th><th>ปรับยอด</th><th>ค่าบริการ</th><th class="l">สัตวแพทย์</th><th>แห้ง</th><th>ล้วง</th><th>สาว</th><th>ไม่คิดเงิน</th><th class="l">ประเภทวัน</th>${S.month >= C.HOUSE_FROM ? '' : '<th class="l">บ้าน</th>'}<th></th></tr></thead><tbody>
     ${(tm.rows || []).map((x, i) => `<tr>
-      <td>${i + 1}</td><td><input type="text" data-tm="${i}:B" value="${esc(x.B)}" style="width:64px"></td><td class="l"><input type="text" data-tm="${i}:name" value="${esc(x.name)}" style="min-width:170px"></td>
+      <td>${i + 1}</td><td><input type="text" data-tm="${i}:B" value="${esc(x.B)}" style="width:64px"></td><td class="l">${S.month >= C.HOUSE_FROM && x.added ? `<label class="tmnew" title="สมาชิกที่เพิ่มใหม่เดือนนี้ ติ๊กไว้ = นับเป็นบ้านใหม่ในรายงาน"><input type="checkbox" data-tm="${i}:N" ${n(x.N) === 2 ? 'checked' : ''}> นับเป็นบ้านใหม่?</label>` : ''}<input type="text" data-tm="${i}:name" value="${esc(x.name)}" style="min-width:170px"></td>
       <td class="l"><div class="tmdate"><input type="date" data-tm="${i}:E" value="${esc(x.E)}" title="วันที่เข้าฟาร์ม"><input type="text" data-tm="${i}:note" value="${esc(x.note)}" placeholder="สถานะ เช่น เว้นเดือน/งด" title="สถานะ/หมายเหตุ เช่น เว้นเดือน งด"></div></td>
       <td><input type="number" data-tm="${i}:F" value="${esc(x.F)}" style="width:70px"></td><td><input type="number" data-tm="${i}:adj" value="${esc(x.adj)}" title="บวก/ลบค่าบริการ เช่น ยอดค้างจากเดือนก่อน" style="width:76px"></td><td>${fz((x.L ? 0 : n(x.F) * R.tm.rate) + n(x.adj))}</td>
       <td><select data-tm="${i}:H" style="width:110px"><option value=""></option>${vets().map(v => `<option ${s(x.H) === v.key ? 'selected' : ''}>${esc(v.key)}</option>`).join('')}</select></td>
       <td><input type="number" data-tm="${i}:I" value="${esc(x.I)}" style="width:64px"></td><td><input type="number" data-tm="${i}:J" value="${esc(x.J)}" style="width:64px"></td><td><input type="number" data-tm="${i}:K" value="${esc(x.K)}" style="width:64px"></td>
       <td><input type="checkbox" data-tm="${i}:L" ${x.L ? 'checked' : ''} aria-label="ไม่คิดเงิน"></td>
       <td><select data-tm="${i}:M" style="width:100px"><option value=""></option><option value="1" ${n(x.M) === 1 ? 'selected' : ''}>ทำการ</option><option value="2" ${n(x.M) === 2 ? 'selected' : ''}>หยุด</option></select></td>
-      <td><select data-tm="${i}:N" style="width:80px"><option value=""></option><option value="1" ${n(x.N) === 1 ? 'selected' : ''}>เก่า</option><option value="2" ${n(x.N) === 2 ? 'selected' : ''}>ใหม่</option></select></td>
+      ${S.month >= C.HOUSE_FROM ? '' : `<td><select data-tm="${i}:N" style="width:80px"><option value=""></option><option value="1" ${n(x.N) === 1 ? 'selected' : ''}>เก่า</option><option value="2" ${n(x.N) === 2 ? 'selected' : ''}>ใหม่</option></select></td>`}
       <td><button class="btn sm plain" data-act="tmdel" data-i="${i}" aria-label="ลบ">ลบ</button></td></tr>`).join('') || '<tr><td colspan="14" class="empty">ยังไม่มีข้อมูลท่าม่วงเดือนนี้</td></tr>'}
     <tr class="total"><td></td><td class="l" colspan="3">รวม · เข้า ${R.tm.visits} ราย</td><td>${fmt(R.tm.F)}</td><td></td><td>${fmt(R.tm.fee)}</td><td></td><td>${fmt(R.tm.I)}</td><td>${fmt(R.tm.J)}</td><td>${fmt(R.tm.K)}</td><td colspan="4" class="l">สัญญาเดือนนี้ ${fmt(R.tm.contract)} บาท</td></tr>
     </tbody></table></div></div>
@@ -2571,7 +2629,8 @@ document.addEventListener('change', async e => {
     const [i, k] = t.dataset.tm.split(':'); const tm = JSON.parse(JSON.stringify(S.tm || { rows: [], rate: 20, consult: 0 }));
     const row = tm.rows[+i]; if (!row) return;
     const v = t.type === 'checkbox' ? t.checked : t.value;
-    if (['F', 'I', 'J', 'K', 'M', 'N', 'adj'].includes(k)) row[k] = v === '' ? null : +v; else row[k] = v;
+    if (k === 'N' && t.type === 'checkbox') row.N = t.checked ? 2 : 1;
+    else if (['F', 'I', 'J', 'K', 'M', 'N', 'adj'].includes(k)) row[k] = v === '' ? null : +v; else row[k] = v;
     if (k === 'E' && v) { if (!has(row.M)) row.M = C.isWeekend(v) ? 2 : 1; if (!has(row.N)) row.N = 1; row.note = ''; }
     await saveTm(tm);
   } else if (t.dataset.tmset) {
@@ -2620,18 +2679,18 @@ function surgCard(R) {
       </tbody></table></div></div>`;
 }
 function fuelCard(R) {
-  const ms = S.mset || {}; const dm = C.daysInMonth(S.month); const veh = vehicles(); const trips = ms.fuelTrips || []; const fuelLast = trips[trips.length - 1] || {};
+  const ms = S.mset || {}; const dm = C.daysInMonth(S.month); const veh = vehShown(R); const trips = ms.fuelTrips || []; const fuelLast = trips[trips.length - 1] || {};
   return `    <div class="card c12"><div class="row"><h3>ค่าน้ำมันรถ (ลงทีละครั้งที่เติม)</h3><span class="sp"></span><span class="note">${Object.entries(R.fuel.byType).filter(([, v]) => v).map(([k, v]) => esc(k) + ' ' + fmt(v)).join(' · ')}</span></div>
       <form id="fuelForm" class="row" style="align-items:flex-end">
         <div class="fld"><label for="fu_d">วันที่</label><input type="date" id="fu_d" value="${esc(fuelLast.d || (todayISO().slice(0, 7) === S.month ? todayISO() : S.month + '-01'))}" min="${S.month}-01" max="${S.month}-${String(dm).padStart(2, '0')}" required></div>
-        <div class="fld"><label for="fu_v">รถ/เครื่องยนต์</label><select id="fu_v" required>${veh.map(v => `<option value="${esc(v.key)}" ${fuelLast.v === v.key ? 'selected' : ''}>${esc(v.name)} (${esc(v.fuel)})</option>`).join('')}</select></div>
+        <div class="fld"><label for="fu_v">รถ/เครื่องยนต์</label><select id="fu_v" required>${veh.filter(v => !v.hide).map(v => `<option value="${esc(v.key)}" ${fuelLast.v === v.key ? 'selected' : ''}>${esc(v.name)} (${esc(v.fuel)})</option>`).join('')}</select></div>
         <div class="fld"><label for="fu_a">จำนวนเงิน (บาท)</label><input type="number" id="fu_a" step="0.01" min="0" required style="width:120px"></div>
         <div class="fld"><label for="fu_n">หมายเหตุ</label><input type="text" id="fu_n" placeholder="เช่น ไปฟาร์ม..., เลขใบเสร็จ" style="width:220px"></div>
         <button class="btn" type="submit">+ บันทึก</button></form>
       <div class="grid"><div class="c7 tbl-wrap"><table><thead><tr><th class="l">วันที่</th><th class="l">รถ</th><th>บาท</th><th class="l">หมายเหตุ</th><th></th></tr></thead><tbody>
         ${trips.map(t => ({ t, i: (ms.fuelTrips || []).indexOf(t) })).sort((a, b) => (b.t.d || '').localeCompare(a.t.d || '') || b.i - a.i).map(({ t, i }) => `<tr><td class="l">${dTh(t.d)}</td><td class="l">${esc((veh.find(v => v.key === t.v) || {}).name || t.v)}</td><td>${fmt(t.amt, 2)}</td><td class="l">${esc(t.note)}</td><td><button class="btn sm plain" data-act="fueldel" data-i="${i}">ลบ</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">ยังไม่มีรายการเติมน้ำมัน</td></tr>'}
       </tbody></table></div>
-      <div class="c5 tbl-wrap"><table><thead><tr><th class="l">ยอดรวมรายคัน</th><th>บาท</th></tr></thead><tbody>${veh.map(v => `<tr><td class="l">${esc(v.name)} <span class="muted">${esc(v.fuel)}</span></td><td>${fz(R.fuel.byVehicle[v.key], 2)}</td></tr>`).join('')}<tr class="total"><td class="l">รวมทั้งเดือน (${fmt(trips.length)} ครั้ง)</td><td>${fmt(R.fuel.total, 2)}</td></tr></tbody></table></div></div>
+      <div class="c5 tbl-wrap"><table><thead><tr><th class="l">ยอดรวมรายคัน</th><th>บาท</th></tr></thead><tbody>${veh.map(v => `<tr><td class="l">${esc(v.name)} <span class="muted">${esc(v.fuel)}</span>${v.nc ? ' <span class="pill">ไม่คิดในต้นทุน</span>' : ''}</td><td>${fz(R.fuel.byVehicle[v.key], 2)}</td></tr>`).join('')}<tr class="total"><td class="l">รวมทั้งเดือน (${fmt(trips.length)} ครั้ง)</td><td>${fmt(R.fuel.total, 2)}</td></tr>${R.fuel.nc ? `<tr><td class="l">คิดในต้นทุนรายเดือน</td><td>${fmt(R.fuel.total - R.fuel.nc, 2)}</td></tr>` : ''}</tbody></table></div></div>
       ${Object.keys(ms.fuel || {}).length ? `<p class="note">ยอดรวมนี้รวมค่าน้ำมันรายวันที่นำเข้าจากไฟล์ Excel เดิม ${fmt(Object.values(ms.fuel).reduce((a, o) => a + Object.values(o || {}).reduce((x, y) => x + n(y), 0), 0), 2)} บาท (ดูแยกรายวันได้ที่ รายงาน › ค่าน้ำมันรถ)</p>` : ''}
       <p class="note">รายงานค่าน้ำมันรถยังออกเป็นตารางรายวัน × รายคันแบบเดิม โดยรวมทุกครั้งที่เติมในวันเดียวกัน</p></div>`;
 }
@@ -2725,9 +2784,9 @@ function rDup(R) {
 }
 function rHoof(R) {
   const H = R.hoof;
-  return rTitle('รายงานการแต่งกีบ แผนกบริการด้านสัตว์ใหญ่') + `<div class="tbl-wrap"><table><thead><tr><th>#</th><th class="l">ชื่อเจ้าของ</th><th class="l">วันที่</th><th class="l">จังหวัด</th><th class="l">ประเภทวัน</th><th class="l">ประเภทสัตว์</th><th>จำนวนตัว</th><th>จำนวนเงิน</th><th>ระยะทาง</th><th>ค่าแต่งกีบ</th><th>ค่ายา/รองเท้า</th><th>ค่าปรึกษา</th><th class="l">ชำระ</th><th class="l">เลขที่ใบเสร็จ</th><th class="l">เก่า/ใหม่</th></tr></thead><tbody>
-  ${S.hoof.map((x, i) => `<tr><td>${x.cont ? '' : S.hoof.slice(0, i + 1).filter(y => !y.cont).length}</td><td class="l">${x.cont ? '' : esc(x.B)}</td><td class="l">${x.cont ? '' : dTh(x.C)}</td><td class="l">${esc(C.PROV[n(x.D)] || '')}</td><td class="l">${n(x.F) === 2 ? 'วันหยุด' : 'วันทำการ'}</td><td class="l">${esc(C.HOOF_ANIMAL[n(x.G)] || '')}</td><td>${fz(x.H)}</td><td>${fz(x.I)}</td><td>${fz(x.K)}</td><td>${fz(R.hoofL(x))}</td><td>${fz(x.M)}</td><td>${fz(x.N)}</td><td class="l">${n(x.O) === 2 ? 'เงินเชื่อ' : 'เงินสด'}</td><td class="l">${esc(x.Q)}</td><td class="l">${['', 'เก่า', 'ใหม่'][n(x.S)] || ''}</td></tr>`).join('')}
-  <tr class="total"><td></td><td class="l" colspan="5">รวม</td><td>${fmt(H.animals)}</td><td>${fmt(H.amount)}</td><td>${fmt(H.fuel)}</td><td>${fmt(H.trim)}</td><td>${fmt(H.drug)}</td><td>${fmt(H.consult)}</td><td colspan="3"></td></tr></tbody></table></div>
+  return rTitle('รายงานการแต่งกีบ แผนกบริการด้านสัตว์ใหญ่') + `<div class="tbl-wrap"><table><thead><tr><th>#</th><th class="l">ชื่อเจ้าของ</th><th class="l">วันที่</th><th class="l">จังหวัด</th><th class="l">ประเภทวัน</th><th class="l">ประเภทสัตว์</th><th>จำนวนตัว</th><th>จำนวนเงิน</th><th>ระยะทาง</th><th>ค่าแต่งกีบ</th><th>ค่ายา/รองเท้า</th><th>ค่าปรึกษา</th><th>ค่าบริการพื้นที่โรคระบาด</th><th class="l">ชำระ</th><th class="l">เลขที่ใบเสร็จ</th><th class="l">เก่า/ใหม่</th></tr></thead><tbody>
+  ${S.hoof.map((x, i) => `<tr><td>${x.cont ? '' : S.hoof.slice(0, i + 1).filter(y => !y.cont).length}</td><td class="l">${x.cont ? '' : esc(x.B)}</td><td class="l">${x.cont ? '' : dTh(x.C)}</td><td class="l">${esc(C.PROV[n(x.D)] || '')}</td><td class="l">${n(x.F) === 2 ? 'วันหยุด' : 'วันทำการ'}</td><td class="l">${esc(C.HOOF_ANIMAL[n(x.G)] || '')}</td><td>${fz(x.H)}</td><td>${fz(x.I)}</td><td>${fz(x.K)}</td><td>${fz(R.hoofL(x))}</td><td>${fz(x.M)}</td><td>${fz(x.N)}</td><td>${fz(x.ZE)}</td><td class="l">${n(x.O) === 2 ? 'เงินเชื่อ' : 'เงินสด'}</td><td class="l">${esc(x.Q)}</td><td class="l">${['', 'เก่า', 'ใหม่'][n(x.S)] || ''}</td></tr>`).join('')}
+  <tr class="total"><td></td><td class="l" colspan="5">รวม</td><td>${fmt(H.animals)}</td><td>${fmt(H.amount)}</td><td>${fmt(H.fuel)}</td><td>${fmt(H.trim)}</td><td>${fmt(H.drug)}</td><td>${fmt(H.consult)}</td><td>${fmt(H.ze)}</td><td colspan="3"></td></tr></tbody></table></div>
   <div class="grid"><div class="c6 kv">
     <span class="h">แยกตามจังหวัด (ราย)</span>${['ราชบุรี', 'นครปฐม', 'กาญจนบุรี', 'เพชรบุรี', 'อื่นๆ'].map((t, i) => `<span>${t}</span><span class="v">${fmt(H.byProv[i]) || 0}</span><span class="u">ราย</span>`).join('')}
     <span class="h">จำนวนสัตว์</span><span>วันทำการ โคนม</span><span class="v">${fmt(H.cattleDay.dairyIn)}</span><span class="u">ตัว</span><span>วันหยุด โคนม</span><span class="v">${fmt(H.cattleDay.dairyHol)}</span><span class="u">ตัว</span><span>วันทำการ โคเนื้อ</span><span class="v">${fmt(H.cattleDay.beefIn)}</span><span class="u">ตัว</span><span>วันหยุด โคเนื้อ</span><span class="v">${fmt(H.cattleDay.beefHol)}</span><span class="u">ตัว</span><span>กระบือ</span><span class="v">${fmt(H.byCattle[2])}</span><span class="u">ตัว</span><span>แพะ/แกะ</span><span class="v">${fmt(H.byCattle[3])}</span><span class="u">ตัว</span><span><b>รวมสัตว์ทั้งหมด</b></span><span class="v">${fmt(H.animals)}</span><span class="u">ตัว</span>
@@ -2815,7 +2874,7 @@ document.addEventListener('click', async e => {
   const u = e.target.closest('[data-dxunmap]'); if (u) await saveDxAlias(al => { delete al[u.dataset.dxunmap]; });
 });
 function rFuel(R) {
-  const veh = vehicles();
+  const veh = vehShown(R);
   return rTitle('รายงานค่าน้ำมัน') + `<div class="tbl-wrap"><table><thead><tr><th class="l">วันที่</th>${veh.map(v => `<th>${esc(v.name)}</th>`).join('')}<th>รวม/วัน</th></tr></thead><tbody>
   ${Object.keys(R.fuel.days).sort().map(d => `<tr><td class="l">${dTh(d)}</td>${veh.map(v => `<td>${fz((R.fuel.grid[d] || {})[v.key])}</td>`).join('')}<td>${fmt(R.fuel.days[d])}</td></tr>`).join('') || `<tr><td class="empty" colspan="${veh.length + 2}">ยังไม่มีข้อมูล</td></tr>`}
   <tr class="total"><td class="l">รวม/คัน</td>${veh.map(v => `<td>${fz(R.fuel.byVehicle[v.key])}</td>`).join('')}<td>${fmt(R.fuel.total)}</td></tr></tbody></table></div>
@@ -2856,7 +2915,7 @@ function vOwners() {
   if (ownFilter === 'nopv') list = noPv.slice(0, 300); else if (ownFilter === 'mism') list = mism.slice(0, 300);
   else list = ownQ ? ownerSearch(ownQ, 100) : S.owners.slice().sort((a, b) => (b.d || '').localeCompare(a.d || '')).slice(0, 60);
   const byPv = {}; S.owners.forEach(o => { const k = o.pv || '(ยังไม่ระบุ)'; byPv[k] = (byPv[k] || 0) + 1; });
-  const e = ownEdit;
+  const e = ownEdit && !ownEdit._hoof ? ownEdit : null;
   return `<section class="sec-h"><h2>ทะเบียนเจ้าของ</h2><p>${fmt(S.owners.length)} ราย</p><span class="sp"></span>${S.owners.some(o => o.pv === undefined) || mism.length ? '<button class="btn plain" data-act="ownsplit">แยกจังหวัดจากที่อยู่ และปรับรหัสพื้นที่ให้ตรง</button>' : ''}<button class="btn" data-act="ownnew">+ เพิ่มเจ้าของ</button></section>
   ${e ? ownerForm(e) : ''}
   <div class="card"><h3>จำนวนเจ้าของตามจังหวัด</h3><div class="chips">${Object.entries(byPv).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="pill">${esc(k)} ${fmt(v)}</span>`).join('')}</div>
@@ -2869,10 +2928,11 @@ function vOwners() {
 function ownerForm(e) {
   const sp = C.ownerSpecies(e);
   const apList = (C.AMPHOE[e.pv] || []);
-  return `<form id="ownForm" class="card"><h3>${e._c ? 'แก้ไขข้อมูลเจ้าของ' : 'เพิ่มเจ้าของใหม่'}</h3><div class="grid">
-    <div class="fld c6"><label for="o_n">ชื่อ - นามสกุล</label><input type="text" id="o_n" value="${esc(e.n)}" required></div>
+  return `<form id="ownForm" class="card"><h3>${e._hoof ? (e._c ? 'แก้ไขเจ้าของงานแต่งกีบ' : 'เพิ่มเจ้าของงานแต่งกีบ') : e._c ? 'แก้ไขข้อมูลเจ้าของ' : 'เพิ่มเจ้าของใหม่'}</h3><div class="grid">
+    <div class="fld c6"><label for="o_n">ชื่อ - นามสกุล</label><input type="text" id="o_n" value="${esc(e.n)}" required>${e._hoof && !e._c && treatOwnerOf(e.n) ? '<span class="hint">ชื่อนี้มีในทะเบียนงานรักษา ข้อมูลที่ว่างจะดึงมาให้เมื่อบันทึก</span>' : ''}</div>
     <div class="fld c3"><label for="o_t">เบอร์โทร</label><input type="text" id="o_t" value="${esc(e.t)}"></div>
-    <div class="fld c3"><label for="o_d">วันที่เพิ่ม</label><input type="date" id="o_d" value="${esc(e.d || todayISO())}"></div>
+    ${e._hoof ? `<div class="fld c12"><label for="o_al">ชื่อที่สะกดต่าง (คั่นด้วยจุลภาค) · พิมพ์ชื่อเหล่านี้ในหน้าแต่งกีบ ระบบจะเปลี่ยนเป็นชื่อหลักให้</label><input type="text" id="o_al" value="${esc((e.al || []).join(', '))}"></div>` : ''}
+    <div class="fld c3"><label for="o_d">${e._hoof ? 'แต่งกีบครั้งแรก' : 'วันที่เพิ่ม'}</label><input type="date" id="o_d" value="${esc(e.d || todayISO())}"></div>
     <div class="fld c4"><label for="o_a">บ้านเลขที่ หมู่ ถนน</label><input type="text" id="o_a" value="${esc(e.a)}" placeholder="เช่น 22/4 ม.4"></div>
     <div class="fld c2"><label for="o_tb">ตำบล</label><input type="text" id="o_tb" value="${esc(e.tb)}"></div>
     <div class="fld c2"><label for="o_ap">อำเภอ</label><input type="text" id="o_ap" value="${esc(e.ap)}" list="apList"><datalist id="apList">${apList.map(x => `<option>${esc(x)}</option>`).join('')}</datalist></div>
@@ -2883,6 +2943,77 @@ function ownerForm(e) {
     <div class="fld c6"><span class="lab">ชนิดสัตว์ที่รักษา (เลือกได้ไม่เกิน 3 ชนิด ชนิดแรกเป็นค่าเริ่มต้นในใบ OPD)</span><div class="chips">${Object.entries(C.SPECIES).map(([k, t]) => `<button type="button" class="chip" data-osp="${k}" aria-pressed="${sp.includes(+k)}">${sp.includes(+k) ? `<span class="k">${sp.indexOf(+k) + 1}</span>` : ''}${t}</button>`).join('')}</div></div>
   </div><div class="row end"><button type="button" class="btn plain" data-act="owncancel">ยกเลิก</button><button type="submit" class="btn">บันทึก</button></div></form>`;
 }
+let hownQ = '';
+function vHoofOwners() {
+  const L = S.hoofOwners || [];
+  const q = nz(hownQ).toLowerCase();
+  const tel = isTelQ(hownQ) ? hownQ.replace(/\D/g, '').replace(/^66/, '0') : '';
+  const list = q ? L.filter(o => [o.n, ...(o.al || [])].some(x => nz(x).toLowerCase().includes(q)) || (tel && s(o.t).replace(/\D/g, '').includes(tel))) : L;
+  const e = ownEdit && ownEdit._hoof ? ownEdit : null;
+  const inTreat = L.filter(o => treatOwnerOf(o.n)).length;
+  const byPv = {}; L.forEach(o => { const k = o.pv || '(ยังไม่ระบุ)'; byPv[k] = (byPv[k] || 0) + 1; });
+  return `<section class="sec-h"><h2>ทะเบียนเจ้าของงานแต่งกีบ</h2><p>${fmt(L.length)} ราย · มีชื่อในทะเบียนงานรักษา ${fmt(inTreat)} ราย</p><span class="sp"></span>
+    <label class="btn plain" for="hownImp">นำเข้าจาก Excel</label><input type="file" id="hownImp" accept=".xlsx,.xls" hidden>
+    ${L.length ? '<button class="btn plain" data-act="hownexp">ส่งออก Excel</button><button class="btn plain" data-act="hownfill">เติมข้อมูลที่ว่างจากทะเบียนงานรักษา</button>' : ''}
+    <button class="btn" data-act="hownnew">+ เพิ่มเจ้าของ</button></section>
+  ${e ? ownerForm(e) : ''}
+  <div class="card"><h3>จำนวนเจ้าของตามจังหวัด</h3><div class="chips">${Object.entries(byPv).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="pill">${esc(k)} ${fmt(v)}</span>`).join('') || '<span class="note">ยังไม่มีข้อมูล นำเข้าไฟล์ ทะเบียนเจ้าของแต่งกีบ.xlsx หรือบันทึกงานแต่งกีบแล้วระบบจะเพิ่มให้เอง</span>'}</div>
+    <p class="note">ช่อง เจ้าของ รายใหม่/รายเก่า ในหน้าแต่งกีบดูจากทะเบียนนี้: มีชื่อตั้งแต่ก่อนเดือนนั้น = รายเก่า · ไม่มีชื่อหรือแต่งกีบครั้งแรกในเดือนนั้น = รายใหม่ · รายงานประจำเดือน (ตั้งแต่ ${mLabel(C.HOUSE_FROM)}) นับบ้านใหม่เมื่อไม่มีชื่อทั้งในทะเบียนนี้และทะเบียนงานรักษา</p></div>
+  <div class="row"><input type="search" id="q_hown" placeholder="ค้นชื่อ ชื่อที่สะกดต่าง หรือเบอร์โทร" value="${esc(hownQ)}" style="max-width:340px"><span class="note">${q ? `พบ ${fmt(list.length)} ราย` : ''}</span></div>
+  <div class="tbl-wrap"><table><thead><tr><th class="l">ชื่อ - นามสกุล</th><th class="l">ชื่อที่สะกดต่าง</th><th class="l">ที่อยู่</th><th class="l">จังหวัด</th><th class="l">พื้นที่รายงาน</th><th class="l">เบอร์โทร</th><th class="l">ประเภทโค</th><th class="l">แต่งกีบครั้งแรก</th><th class="l">ล่าสุด</th><th class="l">ทะเบียนงานรักษา</th></tr></thead><tbody>
+  ${list.map(o => `<tr class="click" data-hown="${esc(o.n)}"><td class="l">${esc(o.n)}</td><td class="l wrap">${esc((o.al || []).join(', '))}</td><td class="l wrap">${esc(ownerAddr(o))}</td><td class="l">${o.pv ? esc(o.pv) : '<span class="pill warn">ไม่ระบุ</span>'}</td><td class="l">${esc(C.PROV[o.p] || '')}</td><td class="l">${esc(o.t)}</td><td class="l">${esc(C.CATTLE[o.k] || '')}</td><td class="l">${dTh(o.d)}</td><td class="l">${dTh(o.last)}</td><td class="l">${treatOwnerOf(o.n) ? '<span class="pill good">มี</span>' : '<span class="pill">ไม่มี</span>'}</td></tr>`).join('') || '<tr><td colspan="10" class="empty">ไม่พบรายการ</td></tr>'}
+  </tbody></table></div>`;
+}
+const HOWN_COLS = ['ชื่อ - นามสกุล', 'ชื่อที่สะกดต่าง (คั่นด้วย ,)', 'แต่งกีบครั้งแรก', 'แต่งกีบล่าสุด', 'บ้านเลขที่ หมู่ ถนน', 'ตำบล', 'อำเภอ', 'จังหวัด', 'รหัสไปรษณีย์', 'พื้นที่รายงาน (1 ราชบุรี 2 นครปฐม 3 กาญจนบุรี 4 เพชรบุรี 5 อื่นๆ)', 'เบอร์โทร', 'ประเภทโค (1 โคนม 2 โคขุน/โคเนื้อ 3 อื่นๆ)', 'ชนิดสัตว์ (รหัส คั่นด้วย ,)'];
+async function hownWrite(list) {
+  const chunks = []; for (let i = 0; i < list.length; i += 450) chunks.push(list.slice(i, i + 450));
+  const old = Object.keys(S.hchunks || {});
+  for (let i = 0; i < chunks.length; i++) await put('hoofowners', 'c' + String(i).padStart(3, '0'), { items: chunks[i].map(o => clean(o)) });
+  for (const id of old) if (+id.slice(1) >= chunks.length) await del('hoofowners', id);
+}
+const hownFill = o => { const t0 = treatOwnerOf(o.n) || (o.al || []).map(treatOwnerOf).find(Boolean); if (!t0) return [o, 0]; let c = 0; const x = { ...o }; ['pv', 'ap', 'tb', 'a', 't', 'z'].forEach(k => { if (!s(x[k]) && s(t0[k])) { x[k] = t0[k]; c++; } }); if (!n(x.k) && t0.k) { x.k = t0.k; c++; } if (!(x.ss || []).length && (t0.ss || []).length) { x.ss = t0.ss; x.s = t0.s; c++; } if (x.pv && !n(x.p)) x.p = C.GROUP_OF(x.pv); return [x, c]; };
+async function hownImport(file) {
+  let book; try { book = await readXlsx(file); } catch (e) { toast('อ่านไฟล์ไม่สำเร็จ: ' + e.message); return; }
+  const nm = Object.keys(book).find(k => k.includes('ทะเบียนเจ้าของแต่งกีบ')) || Object.keys(book)[0]; const rows = book[nm] || [];
+  const hi = rows.findIndex(r => (r || []).some(v => s(v) === 'ชื่อ - นามสกุล')); if (hi < 0) { toast('ไม่พบหัวตาราง "ชื่อ - นามสกุล" ในไฟล์'); return; }
+  const hdr = rows[hi].map(v => s(v)); const col = t0 => hdr.findIndex(h => h === t0 || h.startsWith(t0.split(' (')[0]));
+  const ci = HOWN_COLS.map(col);
+  const g = (r, i) => ci[i] >= 0 ? r[ci[i]] : null; const iso = v => { if (v instanceof Date) { const x = new Date(v.getTime() + 12 * 3600e3); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); } return thToIso(s(v)) || ''; };
+  const cur = new Map((S.hoofOwners || []).map(o => [nz(o.n), (({ _c, _i, ...x }) => x)(o)]));
+  let add = 0, upd = 0, filled = 0;
+  for (const r of rows.slice(hi + 1)) {
+    const name = s(g(r || [], 0)); if (!name) continue;
+    const pv = C.fixProvince(s(g(r, 7))) || s(g(r, 7)); const ss = s(g(r, 12)).split(/[,\s]+/).map(Number).filter(x => x >= 1 && x <= 7);
+    const o = { n: name, al: s(g(r, 1)).split(/[,，]/).map(x => s(x)).filter(x => x && nz(x) !== nz(name)), d: iso(g(r, 2)), last: iso(g(r, 3)), a: s(g(r, 4)), tb: s(g(r, 5)).replace(/^ต\.|^ตำบล/, ''), ap: s(g(r, 6)).replace(/^อ\.|^อำเภอ/, ''), pv, z: s(g(r, 8)), p: n(g(r, 9)) || (pv ? C.GROUP_OF(pv) : 5), t: s(g(r, 10)), k: n(g(r, 11)) || 3, ss: ss.length ? ss : [1] };
+    o.s = o.ss[0];
+    const [x, c] = hownFill(o); filled += c ? 1 : 0;
+    const prev = cur.get(nz(name));
+    if (prev) { const m = { ...prev }; Object.entries(x).forEach(([k, v]) => { if (v !== '' && v != null && !(Array.isArray(v) && !v.length)) m[k] = v; }); if (prev.d && x.d && prev.d < x.d) m.d = prev.d; m.al = [...new Set([...(prev.al || []), ...(x.al || [])])]; cur.set(nz(name), m); upd++; }
+    else { cur.set(nz(name), x); add++; }
+  }
+  const list = [...cur.values()].sort((a, b) => a.n.localeCompare(b.n, 'th'));
+  try { await hownWrite(list); toast(`นำเข้าทะเบียนแต่งกีบแล้ว: เพิ่ม ${add} ราย · ปรับ ${upd} ราย · เติมข้อมูลจากทะเบียนงานรักษา ${filled} ราย`, 5000); } catch (e) { toast('บันทึกไม่สำเร็จ: ' + (e.message || e.code)); }
+}
+async function hownExport() {
+  if (typeof XLSX === 'undefined') { toast('โหลดตัวเขียน Excel ไม่สำเร็จ'); return; }
+  const d0 = v => v ? new Date(v + 'T00:00:00') : null;
+  const rows = [HOWN_COLS, ...(S.hoofOwners || []).map(o => [o.n, (o.al || []).join(', '), d0(o.d), d0(o.last), o.a || '', o.tb || '', o.ap || '', o.pv || '', o.z || '', o.p || '', o.t || '', o.k || '', (o.ss || []).join(',')])];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, aoaSheet(rows, [30, 34, 14, 14, 24, 14, 14, 12, 10, 12, 22, 12, 10]), 'ทะเบียนเจ้าของแต่งกีบ');
+  const out = await xlsxFont(XLSX.write(wb, { bookType: 'xlsx', type: 'array', cellDates: true }));
+  let dl = null; try { dl = await claude.use('downloads'); } catch (e) {}
+  if (!dl) { toast('ดาวน์โหลดไม่ได้ในหน้านี้'); return; }
+  try { await dl.save({ filename: `ทะเบียนเจ้าของแต่งกีบ ${todayISO()}.xlsx`, data: new Blob([out]) }); toast('ดาวน์โหลดแล้ว'); } catch (e) { if (e.code !== 'declined') toast('ดาวน์โหลดไม่สำเร็จ'); }
+}
+document.addEventListener('change', e => { if (e.target.id === 'hownImp' && e.target.files.length) { hownImport(e.target.files[0]); e.target.value = ''; } });
+document.addEventListener('input', e => { if (e.target.id === 'q_hown') { hownQ = e.target.value; scheduleRender(); } });
+document.addEventListener('click', async e => {
+  const hs = e.target.closest('[data-hsub]'); if (hs) { S.hoofSub = hs.dataset.hsub; if (ownEdit && ownEdit._hoof) ownEdit = null; render(); return; }
+  const tr = e.target.closest('tr[data-hown]'); if (tr) { const o = (S.hoofOwners || []).find(x => x.n === tr.dataset.hown); if (o) { ownEdit = { ...o, _hoof: true }; render(); window.scrollTo(0, 0); } return; }
+  const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act;
+  if (act === 'hownnew') { ownEdit = { n: '', p: 1, pv: 'ราชบุรี', k: 1, s: 1, ss: [1], d: todayISO(), _hoof: true }; render(); }
+  else if (act === 'hownexp') hownExport();
+  else if (act === 'hownfill') { let c = 0; const list = (S.hoofOwners || []).map(o => { const [x, k] = hownFill((({ _c, _i, ...y }) => y)(o)); if (k) c++; return x; }); if (!c) { toast('ไม่มีข้อมูลที่เติมได้เพิ่ม'); return; } await hownWrite(list); toast(`เติมข้อมูลจากทะเบียนงานรักษาแล้ว ${c} ราย`); }
+});
 async function saveOwner(o, prevName) {
   const items = { ...S.chunks };
   let cid = null;
@@ -2902,6 +3033,14 @@ document.addEventListener('submit', async e => {
   const pv = C.fixProvince($('#o_pv').value) || s($('#o_pv').value);
   const o = { n: s($('#o_n').value), p: +$('#o_p').value, pv, ap: s($('#o_ap').value).replace(/^อ\.|^อำเภอ/, ''), tb: s($('#o_tb').value).replace(/^ต\.|^ตำบล/, ''), k: +$('#o_k').value, s: sp[0], ss: sp, t: s($('#o_t').value), a: s($('#o_a').value), z: s($('#o_z').value), d: $('#o_d').value };
   if (!o.n) { toast('กรอกชื่อ'); return; }
+  if (ownEdit && ownEdit._hoof) {
+    o.al = s(($('#o_al') || {}).value).split(/[,，]/).map(x => s(x)).filter(x => x && nz(x) !== nz(o.n));
+    if (ownEdit.last) o.last = ownEdit.last;
+    const t0 = !ownEdit._c && treatOwnerOf(o.n); if (t0) ['t', 'a', 'tb', 'ap', 'z'].forEach(k => { if (!o[k] && t0[k]) o[k] = t0[k]; });
+    const clash = o.al.map(x => hoofOwnerOf(x)).find(x => x && x.n !== (ownEdit._c ? ownEdit.n : null)); if (clash) { toast('ชื่อที่สะกดต่างซ้ำกับเจ้าของ ' + clash.n); return; }
+    try { const ok = await saveHoofOwner(o, ownEdit._c ? ownEdit.n : null); if (!ok) return; toast('บันทึกทะเบียนแต่งกีบแล้ว'); ownEdit = null; render(); } catch (err) { toast('บันทึกไม่สำเร็จ: ' + (err.message || err.code)); }
+    return;
+  }
   try { const ok = await saveOwner(o, ownEdit && ownEdit._c ? ownEdit.n : null); if (!ok) return; toast('บันทึกทะเบียนแล้ว'); const back = ownEdit && ownEdit._back; ownEdit = null; if (back) { S.view = 'entry'; setTimeout(() => setField('B', o.n), 300); } render(); } catch (err) { toast('บันทึกไม่สำเร็จ: ' + (err.message || err.code)); }
 });
 
@@ -2909,7 +3048,7 @@ document.addEventListener('click', e => {
   const c = e.target.closest('[data-osp]'); if (c && ownEdit) { syncOwnForm(); const k = +c.dataset.osp; let a = C.ownerSpecies(ownEdit).slice(); if (a.includes(k)) a = a.filter(x => x !== k); else if (a.length < 3) a.push(k); else { toast('เลือกได้ไม่เกิน 3 ชนิด'); return; } ownEdit.ss = a; ownEdit.s = a[0]; render(); return; }
   const f = e.target.closest('[data-ownf]'); if (f) { ownFilter = f.dataset.ownf; render(); }
 });
-function syncOwnForm() { if (!ownEdit || !$('#ownForm')) return; ['n', 't', 'd', 'a', 'tb', 'ap', 'pv', 'z'].forEach(k => { const el = $('#o_' + k); if (el) ownEdit[k] = el.value; }); ownEdit.p = +$('#o_p').value; ownEdit.k = +$('#o_k').value; }
+function syncOwnForm() { if (!ownEdit || !$('#ownForm')) return; ['n', 't', 'd', 'a', 'tb', 'ap', 'pv', 'z'].forEach(k => { const el = $('#o_' + k); if (el) ownEdit[k] = el.value; }); if ($('#o_al')) ownEdit.al = $('#o_al').value.split(/[,，]/).map(x => s(x)).filter(Boolean); ownEdit.p = +$('#o_p').value; ownEdit.k = +$('#o_k').value; }
 document.addEventListener('change', e => { if (e.target.id === 'o_pv' && ownEdit) { syncOwnForm(); const pv = C.fixProvince(e.target.value); if (pv) { ownEdit.pv = pv; ownEdit.p = C.GROUP_OF(pv); } render(); } });
 async function splitAllAddresses() {
   const chunks = {}; let changed = 0;
@@ -3039,7 +3178,7 @@ async function doImport() {
         for (const i of S.inv.filter(i => (i.src === 'opd' || i.src === 'hoof') && s(i.date).slice(0, 7) === m && !(i.events || []).length)) { await del('invoices', i._id); await pace(); }
         for (const i of S.inv.filter(i => i.src === 'inv' && !(i.events || []).length && invParts(i).some(p => s(p.date).slice(0, 7) === m))) { const rest = invParts(i).filter(p => s(p.date).slice(0, 7) !== m); if (rest.length) await put('invoices', i._id, invFromParts(i, rest)); else await del('invoices', i._id); await pace(); }
         for (const [id, r] of ids.opd) { const rec = { customer: r.B, date: r.D, ref: r.O, amount: r.AH, staff: r.P, invoice: r.INV }; if (n(r.AH) > 0 && !dup(rec)) { await syncInvoice('opd', id, rec); await pace(); } }
-        for (const [id, h] of ids.hoof) { const rec = { customer: h.B, date: h.C, ref: h.Q, amount: n(h.O) === 2 ? h.I : 0, staff: h.T || 'แต่งกีบ', invoice: h.INV }; if (rec.amount > 0 && !dup(rec)) { await syncInvoice('hoof', id, rec); await pace(); } }
+        for (const [id, h] of ids.hoof) { const rec = { customer: h.B, date: h.C, ref: h.Q, amount: n(h.O) === 2 ? n(h.I) + n(h.ZE) : 0, staff: h.T || 'แต่งกีบ', invoice: h.INV }; if (rec.amount > 0 && !dup(rec)) { await syncInvoice('hoof', id, rec); await pace(); } }
       }
       f.done = true; render();
     }
@@ -3094,8 +3233,8 @@ async function exportXlsx() {
   for (const row of rows) for (let i = 0; i < row.length; i++) if (row[i] === undefined) row[i] = null;
   XA(wb, aoaSheet(rows), 'OPDรักษา');
   // hoof rows (original columns)
-  const hr = [['รายงานการแต่งกีบ แผนกบริการด้านสัตว์ใหญ่'], [title], ['ลำดับที่', 'ชื่อเจ้าของ', 'วัน เดือน ปี', 'จังหวัด', null, 'ประเภทวัน', 'ประเภทสัตว์', 'จำนวนตัว', 'จำนวนเงิน', 'หมายเหตุ', 'ระยะทาง (บาท)', 'ค่าแต่งกีบ', 'ค่ายา/รองเท้า', 'ค่าปรึกษา', 'เงินสด 1/ค้างชำระ 2', null, 'เลขที่ใบเสร็จ', null, 'เก่า/ใหม่', 'หมอ'], []];
-  let k = 0; S.hoof.forEach(h => { hr.push([h.cont ? null : ++k, h.cont ? null : h.B, h.cont ? null : (h.C ? new Date(h.C + 'T00:00:00') : null), h.D || null, null, h.F || null, h.G || null, h.H || null, h.I || null, h.J || null, h.K || null, R.hoofL(h), h.M || null, h.N || null, h.O || null, null, h.Q || null, null, h.S || null, h.T || null]); });
+  const hr = [['รายงานการแต่งกีบ แผนกบริการด้านสัตว์ใหญ่'], [title], ['ลำดับที่', 'ชื่อเจ้าของ', 'วัน เดือน ปี', 'จังหวัด', null, 'ประเภทวัน', 'ประเภทสัตว์', 'จำนวนตัว', 'จำนวนเงิน', 'หมายเหตุ', 'ระยะทาง (บาท)', 'ค่าแต่งกีบ', 'ค่ายา/รองเท้า', 'ค่าปรึกษา', 'เงินสด 1/ค้างชำระ 2', null, 'เลขที่ใบเสร็จ', null, 'เก่า/ใหม่', 'หมอ', 'ค่าบริการพื้นที่โรคระบาด (บวกเพิ่มจากจำนวนเงิน)'], []];
+  let k = 0; S.hoof.forEach(h => { hr.push([h.cont ? null : ++k, h.cont ? null : h.B, h.cont ? null : (h.C ? new Date(h.C + 'T00:00:00') : null), h.D || null, null, h.F || null, h.G || null, h.H || null, h.I || null, h.J || null, h.K || null, R.hoofL(h), h.M || null, h.N || null, h.O || null, null, h.Q || null, null, h.S || null, h.T || null, h.ZE || null]); });
   XA(wb, aoaSheet(hr, [6, 28, 12, 7, 2, 8, 8, 8, 10, 14, 10, 10, 10, 10, 8, 2, 12, 2, 8, 10]), 'รายงานแต่งกีบ');
   // reports (values)
   const A = R.animal; const an = [['รายงานจำนวนสัตว์ป่วยที่ลงทะเบียนเข้าตรวจรักษาในโรงพยาบาลสัตว์ แผนกบริการด้านสัตว์ใหญ่'], [title]];
@@ -3125,7 +3264,7 @@ async function exportXlsx() {
   [['in', '1. งานตรวจรักษาสัตว์ป่วย (ในเวลาราชการ) เวลา 08.30 - 16.30 น'], ['out', '2. งานตรวจรักษาสัตว์ป่วย (นอกเวลาราชการ/วันหยุด)']].forEach(([kk, t]) => { du.push([t]); du.push(['จำนวนสัตว์ที่ได้รับการรักษาทั้งหมด', R.dup[kk].tot.all, 'ตัว']); du.push(['ชนิดสัตว์', ...dcols.map(x => x[1])]); du.push(['2. สัตว์เคี้ยวเอื้อง']); R.dup[kk].rows.forEach(o => du.push([o.label, ...dcols.map(([c]) => o[c] || null)])); du.push(['รวม', ...dcols.map(([c]) => R.dup[kk].tot[c])]); du.push([]); });
   XA(wb, aoaSheet(du, [30, ...dcols.map(() => 12)]), 'รายงานสัตว์ป่วยนับช้ำ');
   const tm = S.tm || { rows: [] }; const tr = [['รายงานค่าบริการเยี่ยมฟาร์มท่าม่วง'], [title], ['ลำดับที่', 'สมาชิก', 'ชื่อ - นามสกุล', 'วันที่เข้าฟาร์ม', 'แม่โครีดนม', 'ค่าบริการ', 'สัตวแพทย์', 'วัวแห้ง', 'วัวล้วง', 'วัวสาว', 'ไม่คิดเงิน', 'ประเภทวัน', 'เก่า/ใหม่']];
-  (tm.rows || []).forEach((x, i) => tr.push([i + 1, x.B, x.name, x.E ? new Date(x.E + 'T00:00:00') : x.note, x.F, x.L && !n(x.adj) ? '-' : (has(x.F) || n(x.adj) ? (x.L ? 0 : n(x.F) * R.tm.rate) + n(x.adj) : null), x.H, x.I, x.J, x.K, x.L ? 'x' : null, x.M, x.N]));
+  (tm.rows || []).forEach((x, i) => tr.push([i + 1, x.B, x.name, x.E ? new Date(x.E + 'T00:00:00') : x.note, x.F, x.L && !n(x.adj) ? '-' : (has(x.F) || n(x.adj) ? (x.L ? 0 : n(x.F) * R.tm.rate) + n(x.adj) : null), x.H, x.I, x.J, x.K, x.L ? 'x' : null, x.M, C.tmHouse(x, S.month) || null]));
   tr.push([null, null, 'รวม', null, R.tm.F, R.tm.G, null, R.tm.I, R.tm.J, R.tm.K]); tr.push([]); tr.push([null, 'สรุป', `ค่าบริการฟาร์ม (${R.tm.rate} บาท/แม่รีด x ${R.tm.chargeable} ตัว)`, null, null, R.tm.fee, 'บาท']); tr.push([null, null, 'ค่าใช้จ่ายและค่าดำเนินการของทีมที่ปรึกษา', null, null, R.tm.consult, 'บาท']); tr.push([null, 'รวมค่าจ้างเหมาทำงาน ในเดือน' + mLabel(S.month), null, null, null, R.tm.contract, 'บาท']);
   XA(wb, aoaSheet(tr, [6, 8, 26, 14, 10, 10, 10, 8, 8, 8, 8, 8, 8]), 'เยี่ยมฟาร์มท่าม่วง');
   const fr = [['ชื่อฟาร์ม', 'พื้นที่', 'วัวรีด', 'ล้วง', 'แห้ง', 'วัวสาว', 'ประเภทวัน', 'สัตวแพทย์', 'แห้ง+สาว']]; R.farmList.forEach(f => fr.push([f.label || f.AF, f.area === 'outside' ? 'ฟาร์มนอก' : 'หนองโพ', f.AG, f.AH, f.AI, f.AJ, f.AK, f.AM, n(f.AI) + n(f.AJ)]));
@@ -3145,7 +3284,7 @@ async function exportXlsx() {
   cl.push([]); cl.push(['นิสิตฝึกงาน', null, 'เคสที่นิสิตร่วม', R.students.cases]); cl.push(['สถาบัน', 'ชั้นปี', 'จำนวน OPD', 'ในนั้นเยี่ยมฟาร์ม (ครั้ง)', 'จำนวนสัตว์ (ตัว)', 'สาเหตุของโรค (เคส)', 'อาจารย์ (เคส)', 'สัตวแพทย์ผู้ดูแล (เคส)']);
   R.students.groups.forEach(g => cl.push([g.inst, g.yr, g.cases, g.farmCases, g.animals, Object.entries(g.dx).sort((a, b) => b[1] - a[1]).map(([k2, v]) => k2 + ' ' + v).join(', '), Object.entries(g.byTc || {}).map(([k2, v]) => k2 + ' ' + v).join(', '), Object.entries(g.byVet).map(([k2, v]) => k2 + ' ' + v).join(', ')]));
   XA(wb, aoaSheet(cl, [22, 16, 10, 12, 10, 12, 14, 30]), 'ร่วมรักษา-นิสิต');
-  const veh = vehicles(); const fu = [['รายงานค่าน้ำมัน'], [title], ['วันที่', ...veh.map(v => v.name), 'รวม/วัน']];
+  const veh = vehShown(R); const fu = [['รายงานค่าน้ำมัน'], [title], ['วันที่', ...veh.map(v => v.name), 'รวม/วัน']];
   for (let d = 1; d <= C.daysInMonth(S.month); d++) { const iso = S.month + '-' + String(d).padStart(2, '0'); const o = R.fuel.grid[iso] || {}; fu.push([new Date(iso + 'T00:00:00'), ...veh.map(v => o[v.key] || null), R.fuel.days[iso] || null]); }
   fu.push(['รวม/คัน', ...veh.map(v => R.fuel.byVehicle[v.key] || 0), R.fuel.total]); fu.push([]); Object.entries(R.fuel.byType).forEach(([k2, v]) => fu.push([k2, v, 'บาท'])); fu.push(['รวมเป็นเงิน', R.fuel.total, 'บาท']);
   XA(wb, aoaSheet(fu, [12, ...veh.map(() => 11), 10]), 'ค่าน้ำมันรถ');
@@ -3253,13 +3392,13 @@ document.addEventListener('click', async e => {
   else if (act === 'delopd') { if (!confirmOnce('del' + S.editId, 'กดลบอีกครั้งเพื่อยืนยัน')) return; const delId = S.editId; await del('opd', delId); await syncInvoice('opd', delId, { amount: 0 }); if ((S.mset && S.mset.surg || []).some(x => x.opdId === delId)) await saveMs(ms => { ms.surg = (ms.surg || []).filter(x => x.opdId !== delId); }); S.editId = null; S.draft = null; toast('ลบแล้ว'); go('list'); }
   else if (act === 'newhoof') { S.hoofEdit = null; render(); }
   else if (act === 'delhoof') { if (!confirmOnce('dh', 'กดลบอีกครั้งเพื่อยืนยัน')) return; await del('hoof', S.hoofEdit._id); await syncInvoice('hoof', S.hoofEdit._id, { amount: 0 }); S.hoofEdit = null; toast('ลบแล้ว'); render(); }
-  else if (act === 'tmadd') { const tm = JSON.parse(JSON.stringify(S.tm || { rows: [], rate: 20, consult: 0 })); tm.rows.push({ B: '', name: '' }); await saveTm(tm); }
+  else if (act === 'tmadd') { const tm = JSON.parse(JSON.stringify(S.tm || { rows: [], rate: 20, consult: 0 })); tm.rows.push(S.month >= C.HOUSE_FROM ? { B: '', name: '', added: true, N: 2 } : { B: '', name: '' }); await saveTm(tm); }
   else if (act === 'tmdel') { if (!confirmOnce('tm' + b.dataset.i, 'กดลบอีกครั้งเพื่อยืนยัน')) return; const tm = JSON.parse(JSON.stringify(S.tm)); tm.rows.splice(+b.dataset.i, 1); await saveTm(tm); }
   else if (act === 'tmcopy') {
     const [y, mo] = S.month.split('-').map(Number); const pd = new Date(y, mo - 2, 1); const pm = pd.getFullYear() + '-' + String(pd.getMonth() + 1).padStart(2, '0');
     let prev = null; if (S.db) { const d = await S.db.doc('tm/' + pm).get(); prev = d.exists ? d.data() : null; } else prev = MEM.tm[pm];
     if (!prev) { toast('ไม่พบข้อมูลท่าม่วงของเดือนก่อน'); return; }
-    await saveTm({ rate: prev.rate, consult: prev.consult, rows: prev.rows.map(x => ({ B: x.B, name: x.name, H: x.H })) });
+    await saveTm({ rate: prev.rate, consult: prev.consult, rows: prev.rows.map(x => ({ B: x.B, name: x.name, H: x.H, ...(S.month >= C.HOUSE_FROM ? { N: 1 } : {}) })) });
   }
   else if (act === 'farmadd') { await put('farm', uid(), { m: S.month, area: b.dataset.area, AF: '', AK: 1, seq: Date.now() }); }
   else if (act === 'farmdel') { if (!confirmOnce('f' + b.dataset.id, 'กดลบอีกครั้งเพื่อยืนยัน')) return; await del('farm', b.dataset.id); }
@@ -3319,11 +3458,11 @@ async function syncInvoice(src, srcId, rec) {
   else { const paid = C.derive(base.events, ex ? ex.amount : amt).paidTotal; await put('invoices', target, invDoc({ ...base, date: rec.date, ref: rec.ref || '', amount: Math.max(amt, paid), staff: rec.staff || '', src, srcId })); }
 }
 const opdInv = (r, id) => syncInvoice('opd', id, { customer: r.B, date: r.D, ref: r.O, amount: r.AH, staff: r.P, invoice: r.INV });
-const hoofInv = (h, id) => syncInvoice('hoof', id, { customer: h.B, date: h.C, ref: h.Q, amount: n(h.O) === 2 ? h.I : 0, staff: h.T || 'แต่งกีบ', invoice: h.INV });
+const hoofInv = (h, id) => syncInvoice('hoof', id, { customer: h.B, date: h.C, ref: h.Q, amount: n(h.O) === 2 ? n(h.I) + n(h.ZE) : 0, staff: h.T || 'แต่งกีบ', invoice: h.INV });
 async function backfillDebt() {
   const cands = [];
   S.opd.forEach(r => { if (n(r.AH) > 0) cands.push(['opd', r._id, { customer: r.B, date: r.D, ref: r.O, amount: r.AH, staff: r.P, invoice: r.INV }]); });
-  S.hoof.forEach(h => { if (n(h.O) === 2 && n(h.I) > 0) cands.push(['hoof', h._id, { customer: h.B, date: h.C, ref: h.Q, amount: h.I, staff: h.T || 'แต่งกีบ', invoice: h.INV }]); });
+  S.hoof.forEach(h => { if (n(h.O) === 2 && n(h.I) + n(h.ZE) > 0) cands.push(['hoof', h._id, { customer: h.B, date: h.C, ref: h.Q, amount: n(h.I) + n(h.ZE), staff: h.T || 'แต่งกีบ', invoice: h.INV }]); });
   let made = 0, skip = 0;
   const prior = S.inv.filter(i => i.src !== 'opd' && i.src !== 'hoof');
   for (const [src, id, rec] of cands) {
@@ -3469,7 +3608,7 @@ document.addEventListener('click', async e => {
 });
 
 /* ======================= backup / restore ======================= */
-const BACKUP_COLLS = ['owners', 'opd', 'hoof', 'farm', 'tm', 'months', 'config', 'invoices', 'dxref', 'costs'];
+const BACKUP_COLLS = ['owners', 'hoofowners', 'opd', 'hoof', 'farm', 'tm', 'months', 'config', 'invoices', 'dxref', 'costs'];
 async function collectAll() {
   if (window.LAM_LOCAL) return await LAM_LOCAL.all();
   const out = []; for (const c of BACKUP_COLLS) { const snap = await S.db.collection(c).get(); snap.docs.forEach(d => out.push([c + '/' + d.id, d.data()])); } return out;
@@ -3544,6 +3683,7 @@ buildMonths(); buildTabs(); render();
   if (!db) { S.mode = 'memory'; setSync('โหมดทดลอง: ข้อมูลไม่ถูกบันทึกถาวร', 'warn'); refreshMem(); return; }
   S.db = db; S.mode = 'db';
   db.collection('owners').onSnapshot(snap => { setOwners(snap.docs.map(d => ({ id: d.id, items: (d.data() || {}).items || [] }))); scheduleRender(); }, () => {});
+  db.collection('hoofowners').onSnapshot(snap => { setHoofOwners(snap.docs.map(d => ({ id: d.id, items: (d.data() || {}).items || [] }))); scheduleRender(); }, () => {});
   db.collection('invoices').onSnapshot(snap => { S.inv = snap.docs.map(d => ({ ...d.data(), _id: d.id })); scheduleRender(); }, () => {});
   db.collection('dxref').onSnapshot(snap => { applyDxDocs(snap.docs.map(d => ({ id: d.id, data: d.data() }))); scheduleRender(); }, () => {});
   db.doc('config/costlock').onSnapshot(d => { S.costlock = d.exists ? d.data() : null; scheduleRender(); }, () => {});
