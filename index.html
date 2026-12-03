@@ -2941,7 +2941,7 @@ function ownerForm(e) {
     <div class="fld c3"><label for="o_p">พื้นที่รายงาน</label><select id="o_p">${Object.entries(C.PROV).map(([k, t]) => `<option value="${k}" ${n(e.p || C.GROUP_OF(e.pv) || 1) === +k ? 'selected' : ''}>${t}</option>`).join('')}</select><span class="hint">เลือกให้อัตโนมัติจากจังหวัด</span></div>
     <div class="fld c3"><label for="o_k">ประเภทโค</label><select id="o_k">${Object.entries(C.CATTLE).map(([k, t]) => `<option value="${k}" ${n(e.k) === +k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="fld c6"><span class="lab">ชนิดสัตว์ที่รักษา (เลือกได้ไม่เกิน 3 ชนิด ชนิดแรกเป็นค่าเริ่มต้นในใบ OPD)</span><div class="chips">${Object.entries(C.SPECIES).map(([k, t]) => `<button type="button" class="chip" data-osp="${k}" aria-pressed="${sp.includes(+k)}">${sp.includes(+k) ? `<span class="k">${sp.indexOf(+k) + 1}</span>` : ''}${t}</button>`).join('')}</div></div>
-  </div><div class="row end"><button type="button" class="btn plain" data-act="owncancel">ยกเลิก</button><button type="submit" class="btn">บันทึก</button></div></form>`;
+  </div>${e._hoof && e._c ? `<div class="row" style="align-items:flex-end;border-top:1px solid var(--line,#ddd);padding-top:10px;margin-top:6px"><div class="fld"><label for="hown_merge">ชื่อซ้ำ: รวมรายนี้เข้ากับ</label><input type="text" id="hown_merge" list="hownMergeList" placeholder="พิมพ์หรือเลือกชื่อหลักที่จะเก็บไว้" style="min-width:260px"><datalist id="hownMergeList">${(S.hoofOwners || []).filter(x => x.n !== e.n).map(x => `<option value="${esc(x.n)}">`).join('')}</datalist></div><button type="button" class="btn plain" data-act="hownmerge">รวมชื่อ</button><span class="sp"></span><button type="button" class="btn danger" data-act="howndel">ลบรายนี้</button></div><p class="note">รวมชื่อ = ลบรายนี้ออก แล้วเก็บชื่อนี้ (และชื่อที่สะกดต่างของรายนี้) ไว้เป็นชื่อที่สะกดต่างของชื่อหลัก ระบบยังจำได้ว่าเป็นเจ้าของเดิม · ลบรายนี้ = ลบออกจากทะเบียนอย่างเดียว ถ้าภายหลังบันทึกแต่งกีบด้วยชื่อนี้อีก ระบบจะนับเป็นรายใหม่</p>` : ''}<div class="row end"><button type="button" class="btn plain" data-act="owncancel">ยกเลิก</button><button type="submit" class="btn">บันทึก</button></div></form>`;
 }
 let hownQ = '';
 function vHoofOwners() {
@@ -3010,6 +3010,15 @@ document.addEventListener('click', async e => {
   const hs = e.target.closest('[data-hsub]'); if (hs) { S.hoofSub = hs.dataset.hsub; if (ownEdit && ownEdit._hoof) ownEdit = null; render(); return; }
   const tr = e.target.closest('tr[data-hown]'); if (tr) { const o = (S.hoofOwners || []).find(x => x.n === tr.dataset.hown); if (o) { ownEdit = { ...o, _hoof: true }; render(); window.scrollTo(0, 0); } return; }
   const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act;
+  if (act === 'howndel' || act === 'hownmerge') {
+    const e0 = ownEdit; if (!e0 || !e0._hoof || !e0._c) return;
+    let target = null;
+    if (act === 'hownmerge') { const nm = s(($('#hown_merge') || {}).value); target = (S.hoofOwners || []).find(x => nz(x.n) === nz(nm)) || hoofOwnerOf(nm); if (!target || target.n === e0.n) { toast('เลือกชื่อหลักจากรายการ'); return; } if (!confirmOnce('hm', `กดอีกครั้งเพื่อรวม "${e0.n}" เข้ากับ "${target.n}"`)) return; }
+    else if (!confirmOnce('hd', `กดอีกครั้งเพื่อลบ "${e0.n}" ออกจากทะเบียนแต่งกีบ`)) return;
+    const list = (S.hoofOwners || []).filter(x => x.n !== e0.n).map(x => { const { _c, _i, ...y } = x; if (target && x.n === target.n) { y.al = [...new Set([...(y.al || []), e0.n, ...(e0.al || [])])].filter(a => nz(a) !== nz(y.n)); if (e0.d && (!y.d || e0.d < y.d)) y.d = e0.d; if (s(e0.last) > s(y.last)) y.last = e0.last; ['t', 'a', 'tb', 'ap', 'pv', 'z'].forEach(k => { if (!s(y[k]) && s(e0[k])) y[k] = e0[k]; }); } return y; });
+    try { await hownWrite(list); ownEdit = null; toast(target ? `รวมเข้ากับ ${target.n} แล้ว` : 'ลบแล้ว'); render(); } catch (err) { toast('บันทึกไม่สำเร็จ: ' + (err.message || err.code)); }
+    return;
+  }
   if (act === 'hownnew') { ownEdit = { n: '', p: 1, pv: 'ราชบุรี', k: 1, s: 1, ss: [1], d: todayISO(), _hoof: true }; render(); }
   else if (act === 'hownexp') hownExport();
   else if (act === 'hownfill') { let c = 0; const list = (S.hoofOwners || []).map(o => { const [x, k] = hownFill((({ _c, _i, ...y }) => y)(o)); if (k) c++; return x; }); if (!c) { toast('ไม่มีข้อมูลที่เติมได้เพิ่ม'); return; } await hownWrite(list); toast(`เติมข้อมูลจากทะเบียนงานรักษาแล้ว ${c} ราย`); }
