@@ -2491,7 +2491,7 @@ function vList() {
   if (listVet) rows = rows.filter(({ r }) => listVet === '-' ? !s(r.P) : s(r.P) === listVet);
   const flagOf = r => { const f = []; if (Math.abs(C.rowBalance(r)) > 0.001) f.push(['bad', 'ยอดไม่ตรง']); if (!s(r.P)) f.push(['warn', 'ไม่มีหมอ']); if (s(r.B) && !S.ownerMap.has(s(r.B)) && !has(r.J)) f.push(['warn', 'ไม่อยู่ในทะเบียน']); if (r.pppOv != null) f.push(['', 'PPP กำหนดเอง']); if ((r.co || []).length) f.push(['good', 'ร่วม: ' + r.co.join(', ')]); if (r.stu && r.stu.on) f.push(['good', 'นิสิต']); if (s(r.AX) && !dxRef(r.AX)) f.push(['', 'ชื่อโรคไม่มาตรฐาน']); return f; };
   return `
-  <section class="sec-h"><h2>รายการ OPD ${mLabel(S.month)}</h2><p>${S.opd.length} ใบ · รวม ${fmt(R.opdTotal)} บาท · เงินสด ${fmt(R.opdCash)} · ค้างชำระ ${fmt(R.opdCredit)}</p><span class="sp"></span><button class="btn" data-act="go" data-v="entry">+ ลง OPD</button></section>
+  <section class="sec-h"><h2>รายการ OPD ${mLabel(S.month)}</h2><p>${S.opd.length} ใบ · รวม ${fmt(R.opdTotal)} บาท · เงินสด ${fmt(R.opdCash)} · ค้างชำระ ${fmt(R.opdCredit)}</p><span class="sp"></span>${S.opd.length ? `<button class="btn plain" data-act="opdlistdl" title="ดาวน์โหลดรายการที่แสดงอยู่ (ตามคำค้นและสัตวแพทย์ที่เลือก)">ดาวน์โหลด Excel${listQ || listVet ? ` (${fmt(rows.length)} ใบที่กรองไว้)` : ''}</button>` : ''}<button class="btn" data-act="go" data-v="entry">+ ลง OPD</button></section>
   <div class="row"><input type="search" id="q_list" placeholder="ค้นชื่อเจ้าของ สัตว์ โรค เลข OPD" value="${esc(listQ)}" style="max-width:320px">
     <select id="q_vet" style="width:auto"><option value="">สัตวแพทย์ทุกคน</option>${vets().map(v => `<option ${listVet === v.key ? 'selected' : ''}>${esc(v.key)}</option>`).join('')}<option value="-" ${listVet === '-' ? 'selected' : ''}>ไม่ระบุ</option></select>
     <span class="note">คลิกแถวเพื่อแก้ไข</span></div>
@@ -2504,6 +2504,26 @@ document.addEventListener('input', e => {
   if (e.target.id === 'q_own') { ownQ = e.target.value; const p = e.target.selectionStart; render(); const el = $('#q_own'); el.focus(); el.setSelectionRange(p, p); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'q_vet') { listVet = e.target.value; render(); } });
+async function opdListDownload() {
+  if (typeof XLSX === 'undefined') { toast('โหลดตัวเขียน Excel ไม่สำเร็จ'); return; }
+  let rows = S.opd.map((r, i) => ({ r: enrich(r), i }));
+  if (listQ) { const q = listQ.toLowerCase(); rows = rows.filter(({ r }) => [r.B, r.Q, r.AX, r.AX2, r.AX3, r.O].some(x => s(x).toLowerCase().includes(q))); }
+  if (listVet) rows = rows.filter(({ r }) => listVet === '-' ? !s(r.P) : s(r.P) === listVet);
+  const M = C.MONEY;
+  const hdr = ['ลำดับ', 'วันที่', 'เลข OPD', 'เจ้าของ', 'เบอร์โทร', 'จังหวัด', 'ชื่อสัตว์/ประวัติ', 'พันธุ์', 'ชนิดสัตว์', 'สัตวแพทย์', 'ผู้ร่วมรักษา', 'นิสิต', 'ช่วงเวลา', 'ประเภทงาน', 'บ้านลูกค้า', 'จำนวนตัว (OPD)', 'สาเหตุของโรค 1', 'สาเหตุของโรค 2', 'สาเหตุของโรค 3', ...M.map(x => x[1]), 'รวมเงิน', 'เงินสด', 'ค้างชำระ', 'เลขที่ใบแจ้งหนี้ (INV)', 'PPP', 'ตรวจสอบยอด'];
+  const out = [hdr, ...rows.map(({ r, i }) => { const o = treatOwnerOf(r.B); return [i + 1, r.D ? new Date(r.D + 'T00:00:00') : null, s(r.O) || null, s(r.B) || null, (o && o.t) || null, C.PROV[n(r.E)] || null, s(r.Q) || null, s(r.BR) || null, C.SPECIES[n(r.J)] || null, s(r.P) || null, (r.co || []).join(', ') || null, r.stu && r.stu.on ? [r.stu.inst, r.stu.yr, r.stu.tc].filter(Boolean).join(' / ') : null, ['', 'ในเวลา', 'วันหยุด', 'นอกเวลา'][n(r.H)] || null, ['', 'รักษา', 'ผ่าตัด'][n(r.I)] || null, n(r.AW) === 2 ? 'ใหม่' : n(r.AW) === 1 ? 'เก่า' : null, has(r.AJ) ? n(r.AJ) : null, s(r.AX) || null, s(r.AX2) || null, s(r.AX3) || null, ...M.map(x => n(r[x[0]]) || null), C.rowTotal(r), n(r.AG) || null, n(r.AH) || null, s(r.INV) || null, C.pppRow(r).total || null, Math.abs(C.rowBalance(r)) > 0.001 ? 'ยอดไม่ตรง' : null]; })];
+  const tot = ['รวม', null, null, `${rows.length} ใบ`, ...Array(15).fill(null), ...M.map(x => rows.reduce((a, { r }) => a + n(r[x[0]]), 0) || null), rows.reduce((a, { r }) => a + C.rowTotal(r), 0), rows.reduce((a, { r }) => a + n(r.AG), 0), rows.reduce((a, { r }) => a + n(r.AH), 0), null, rows.reduce((a, { r }) => a + C.pppRow(r).total, 0), null];
+  out.push(tot);
+  const wb = XLSX.utils.book_new(); const ws = aoaSheet(out, [7, 12, 12, 28, 14, 11, 20, 14, 10, 12, 18, 18, 10, 9, 9, 8, 26, 22, 22, ...M.map(() => 11), 12, 11, 11, 16, 10, 11]);
+  ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: out.length - 2, c: hdr.length - 1 } }) };
+  XLSX.utils.book_append_sheet(wb, ws, 'รายการ OPD');
+  const buf = await xlsxFont(XLSX.write(wb, { bookType: 'xlsx', type: 'array', cellDates: true }));
+  let dl = null; try { dl = await claude.use('downloads'); } catch (e) {}
+  if (!dl) { toast('การดาวน์โหลดใช้ได้เมื่อเปิดแอปใน claude.ai'); return; }
+  const tag = [listVet && (listVet === '-' ? 'ไม่ระบุหมอ' : listVet), listQ && 'ค้น ' + listQ].filter(Boolean).join(' ');
+  try { await dl.save({ filename: `รายการ OPD ${mLabel(S.month)}${tag ? ' (' + tag + ')' : ''}.xlsx`, data: new Blob([buf]) }); toast('ดาวน์โหลดแล้ว'); } catch (e) { if (e.code !== 'declined') toast('ดาวน์โหลดไม่สำเร็จ: ' + (e.code || e.message)); }
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-act="opdlistdl"]')) opdListDownload(); });
 
 /* ======================= HOOF ======================= */
 const HSUBS = [['list', 'รายการแต่งกีบ'], ['owners', 'ทะเบียนเจ้าของแต่งกีบ']];
@@ -3079,10 +3099,12 @@ function vIO() {
       <span class="note" id="backupInfo"></span></div>
       ${window.LAM_LOCAL ? `<label class="row" style="margin-top:8px"><input type="checkbox" id="cfg_mbak" ${S.mbakOff ? '' : 'checked'}> ดาวน์โหลดไฟล์สำรองอัตโนมัติทุกสิ้นเดือน (เมื่อเปิดแอปครั้งแรกของเดือนใหม่) <span class="note" id="mbakInfo">${S.mbakDone ? '· ล่าสุด: สิ้นเดือน' + mLabel(S.mbakDone) : ''}</span></label>` : ''}</div>
     <div class="card c12"><h3>รายชื่อสาเหตุของโรค</h3>
-      <p class="note">ใช้อยู่ ${fmt(C.DX_REF.length)} ชื่อ · ${S.dxMeta ? `${S.dxMeta.file ? 'นำเข้าจากไฟล์ ' + esc(S.dxMeta.file) + ' · ' : ''}${S.dxMeta.added ? 'เพิ่มโรคในโปรแกรม ' + S.dxMeta.added + ' ชื่อ · ' : ''}แก้ไขล่าสุด ${dTh((S.dxMeta.at || '').slice(0, 10))}` : 'รายชื่อที่มากับโปรแกรม'} · แก้ในไฟล์ Excel แผ่น "รายชื่อโรค" (ต้องมีคอลัมน์ ระบบ, ชื่อโรค (ไทย), ชื่อโรค (อังกฤษ) ส่วน "ชื่อในตารางเดิมที่รวมไว้" และ "กลุ่มบนบัตร OPD" ใส่หรือไม่ก็ได้) แล้วนำเข้า ระบบจะสรุปให้ดูก่อนบันทึก</p>
+      <p class="note">ใช้อยู่ ${fmt(C.DX_REF.length)} ชื่อ · ${S.dxMeta ? `${S.dxMeta.file ? 'นำเข้าจากไฟล์ ' + esc(S.dxMeta.file) + ' · ' : ''}${S.dxMeta.added ? 'เพิ่มโรคในโปรแกรม ' + S.dxMeta.added + ' ชื่อ · ' : ''}${S.dxMeta.edited ? 'แก้ไขในแอป ' + S.dxMeta.edited + ' ครั้ง · ' : ''}แก้ไขล่าสุด ${dTh((S.dxMeta.at || '').slice(0, 10))}` : 'รายชื่อที่มากับโปรแกรม'} · แก้ในไฟล์ Excel แผ่น "รายชื่อโรค" (ต้องมีคอลัมน์ ระบบ, ชื่อโรค (ไทย), ชื่อโรค (อังกฤษ) ส่วน "ชื่อในตารางเดิมที่รวมไว้" และ "กลุ่มบนบัตร OPD" ใส่หรือไม่ก็ได้) แล้วนำเข้า ระบบจะสรุปให้ดูก่อนบันทึก</p>
       <div class="row"><label class="btn" for="dxFile">นำเข้ารายชื่อโรค (.xlsx)</label><input type="file" id="dxFile" accept=".xlsx" hidden>
       <button class="btn plain" data-act="dxexport">ดาวน์โหลดรายชื่อที่ใช้อยู่ (.xlsx)</button>
-      ${S.dxMeta ? '<button class="btn ghost" data-act="dxreset">กลับไปใช้รายชื่อที่มากับโปรแกรม</button>' : ''}</div></div>
+      ${S.dxMeta ? '<button class="btn ghost" data-act="dxreset">กลับไปใช้รายชื่อที่มากับโปรแกรม</button>' : ''}
+      <span class="sp"></span><button class="btn ${S.dxOpen ? 'plain' : ''}" data-act="dxopen">${S.dxOpen ? 'ปิดหน้าแก้ไข' : 'แก้ไขรายชื่อในแอป'}</button></div>
+      ${S.dxOpen ? dxEditor() : ''}</div>
     <div class="card c7"><h3>นำเข้าไฟล์รายงานประจำเดือน (.xlsx)</h3><p class="note">ระบบอ่านเดือนจากวันที่ในชีท OPDรักษา แล้วเทียบยอดรายได้และจำนวนราย/ตัวกับยอดในไฟล์ก่อนนำเข้า การนำเข้าเดือนเดิมซ้ำจะแทนที่ข้อมูลเดือนนั้น</p>
       <label class="drop" id="dropZone" for="impFile"><b>เลือกหรือลากไฟล์มาวาง (เลือกหลายเดือนพร้อมกันได้)</b><span class="note">อ่านชีท รายชื่อเจ้าของ, OPDรักษา, รายงานแต่งกีบ, เยี่ยมฟาร์มท่าม่วง, สรุปแม่โค, PPP ผ่าตัด, ค่าน้ำมัน, วันทำการ</span></label>
       <input type="file" id="impFile" accept=".xlsx,.xlsm,.xls" multiple hidden>
@@ -3357,6 +3379,60 @@ document.addEventListener('submit', async e => {
   const meta = { ...(S.dxMeta || {}), at: new Date().toISOString(), count: items.length, added: ((S.dxMeta || {}).added || 0) + 1 };
   dlgClose();
   try { await writeDxList(items, meta); toast(`เพิ่ม "${en} · ${th}" ในระบบ${sys} แล้ว`, 4000); } catch (err) { toast('เพิ่มไม่สำเร็จ: ' + err.message); }
+});
+/* ---- แก้ไขรายชื่อโรคในแอป ---- */
+let dxQ = '', dxSys = '';
+function dxEditor() {
+  const systems = [...new Set(C.DX_REF.map(d => d[3]))];
+  const q = C.dxKey(dxQ);
+  const list = C.DX_REF.map((d, i) => ({ d, i })).filter(({ d }) => (!dxSys || d[3] === dxSys) && (!q || [d[0], d[1], ...(d[4] || [])].some(x => C.dxKey(x).includes(q))));
+  return `<div class="row" style="margin-top:10px"><input type="search" id="dx_q" placeholder="ค้นชื่อไทย อังกฤษ หรือชื่อเรียกอื่น" value="${esc(dxQ)}" style="max-width:300px">
+    <select id="dx_sys" style="width:auto"><option value="">ทุกระบบ</option>${systems.map(x => `<option ${dxSys === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+    <span class="note">${fmt(list.length)} ชื่อ · คลิกแถวเพื่อแก้ไขหรือลบ</span><span class="sp"></span><button class="btn" data-dxedit="-1">+ เพิ่มโรค</button></div>
+  <div class="tbl-wrap" style="max-height:480px;overflow:auto"><table><thead><tr><th class="l">ระบบ</th><th class="l">ชื่อโรค (ไทย)</th><th class="l">ชื่อโรค (อังกฤษ)</th><th class="l">ชื่อเรียกอื่น</th><th class="l">กลุ่มบนบัตร OPD</th></tr></thead><tbody>
+  ${list.slice(0, 500).map(({ d, i }) => `<tr class="click" data-dxedit="${i}"><td class="l">${esc(d[3])}</td><td class="l">${esc(d[1])}</td><td class="l">${esc(d[0])}</td><td class="l wrap muted">${esc((d[4] || []).join(', '))}</td><td class="l">${d[2] ? d[2] + ' ' + esc(C.DISEASE[d[2]] || '') : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">ไม่พบชื่อโรค</td></tr>'}
+  </tbody></table></div>`;
+}
+function dxEditForm(i) {
+  const d = i >= 0 ? C.DX_REF[i] : ['', '', null, dxSys || '', []]; const systems = [...new Set(C.DX_REF.map(x => x[3]))];
+  dlg(`<h3>${i >= 0 ? 'แก้ไขชื่อโรค' : 'เพิ่มโรค'}</h3><form id="dxEditForm" data-i="${i}"><div class="grid">
+      <div class="fld c6"><label for="de_th">ชื่อโรค (ไทย)</label><input type="text" id="de_th" value="${esc(d[1])}" required></div>
+      <div class="fld c6"><label for="de_en">ชื่อโรค (อังกฤษ)</label><input type="text" id="de_en" value="${esc(d[0])}" required></div>
+      <div class="fld c6"><label for="de_sys">ระบบ</label><input type="text" id="de_sys" list="de_sysList" value="${esc(d[3])}" required><datalist id="de_sysList">${systems.map(x => `<option value="${esc(x)}">`).join('')}</datalist><span class="hint">เลือกจากรายการ หรือพิมพ์ชื่อระบบใหม่</span></div>
+      <div class="fld c6"><label for="de_card">กลุ่มบนบัตร OPD (ติ๊กให้อัตโนมัติ)</label><select id="de_card"><option value="">— ไม่ติ๊กให้ —</option>${Object.entries(C.DISEASE).map(([k, v]) => `<option value="${k}" ${+k === d[2] ? 'selected' : ''}>${k} ${esc(v)}</option>`).join('')}</select></div>
+      <div class="fld c12"><label for="de_al">ชื่อเรียกอื่น / ชื่อย่อ / ชื่อที่สะกดต่าง (คั่นด้วยจุลภาค)</label><input type="text" id="de_al" value="${esc((d[4] || []).join(', '))}"><span class="hint">ใบ OPD ที่ลงชื่อเหล่านี้จะนับเป็นโรคนี้</span></div>
+    </div>${i >= 0 ? '<p class="note">ถ้าเปลี่ยนชื่ออังกฤษ ระบบเก็บชื่อเดิมไว้เป็นชื่อเรียกอื่นให้ ใบ OPD เดิมยังนับเป็นโรคนี้</p>' : ''}
+    <div class="row end">${i >= 0 ? '<button type="button" class="btn danger" data-act="dxdel">ลบโรคนี้</button><span class="sp"></span>' : ''}<button type="button" class="btn plain" data-act="dlgclose">ยกเลิก</button><button type="submit" class="btn">บันทึก</button></div></form>`);
+}
+const dxMetaEdit = n0 => ({ ...(S.dxMeta || {}), at: new Date().toISOString(), count: n0, edited: ((S.dxMeta || {}).edited || 0) + 1 });
+document.addEventListener('input', e => { if (e.target.id === 'dx_q') { dxQ = e.target.value; const p = e.target.selectionStart; render(); const el = $('#dx_q'); if (el) { el.focus(); el.setSelectionRange(p, p); } } });
+document.addEventListener('change', e => { if (e.target.id === 'dx_sys') { dxSys = e.target.value; render(); } });
+document.addEventListener('click', async e => {
+  if (e.target.closest('[data-act="dxopen"]')) { S.dxOpen = !S.dxOpen; render(); return; }
+  const r = e.target.closest('[data-dxedit]'); if (r) { dxEditForm(+r.dataset.dxedit); return; }
+  if (e.target.closest('[data-act="dxdel"]')) {
+    const i = +$('#dxEditForm').dataset.i; const d = C.DX_REF[i]; if (!d) return;
+    if (!confirmOnce('dxdel' + i, `กดอีกครั้งเพื่อลบ "${d[1]}"`)) return;
+    const items = C.DX_REF.filter((x, j) => j !== i).map(x => x.slice()); dlgClose();
+    try { await writeDxList(items, dxMetaEdit(items.length)); toast(`ลบ "${d[1]}" แล้ว ใบ OPD ที่ใช้ชื่อนี้จะไปอยู่ใน "ชื่อที่ยังจับคู่ไม่ได้"`, 5000); } catch (err) { toast('ลบไม่สำเร็จ: ' + err.message); }
+  }
+});
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'dxEditForm') return; e.preventDefault();
+  const i = +e.target.dataset.i; const t0 = x => s(x).replace(/\s+/g, ' ');
+  const en = t0($('#de_en').value), th = t0($('#de_th').value), sys = t0($('#de_sys').value), card = $('#de_card').value ? +$('#de_card').value : null;
+  let al = $('#de_al').value.split(/[,，;]/).map(t0).filter(Boolean);
+  if (!en || !th || !sys) { toast('กรอกชื่อไทย ชื่ออังกฤษ และระบบให้ครบ'); return; }
+  const old = i >= 0 ? C.DX_REF[i] : null;
+  if (old && C.dxKey(old[0]) !== C.dxKey(en)) al.push(old[0]);
+  al = [...new Set(al)].filter(x => C.dxKey(x) !== C.dxKey(en) && C.dxKey(x) !== C.dxKey(th));
+  const clash = [en, th, ...al].map(x => [x, C.dxFind(x)]).find(([, d]) => d && d !== old);
+  if (clash) { toast(`"${clash[0]}" ซ้ำกับโรค ${clash[1][1]} (${clash[1][0]}) ที่มีอยู่แล้ว`, 6000); return; }
+  const items = C.DX_REF.map(x => x.slice()); const rec = [en, th, card, sys, al];
+  if (old) items[i] = rec; else items.push(rec);
+  dlgClose();
+  if (old && old[0] !== en && S.config && S.config.dxAlias && Object.values(S.config.dxAlias).includes(old[0])) { const m = { ...S.config.dxAlias }; Object.keys(m).forEach(k => { if (m[k] === old[0]) m[k] = en; }); try { await put('config', 'main', { ...(S.config || {}), dxAlias: m }); S.config = { ...(S.config || {}), dxAlias: m }; } catch (err) {} }
+  try { await writeDxList(items, dxMetaEdit(items.length)); toast(old ? `บันทึก "${th}" แล้ว` : `เพิ่ม "${th}" ในระบบ${sys} แล้ว`, 4000); } catch (err) { toast('บันทึกไม่สำเร็จ: ' + err.message); }
 });
 async function exportDxList() {
   if (typeof XLSX === 'undefined') { toast('โหลดตัวเขียน Excel ไม่สำเร็จ'); return; }
