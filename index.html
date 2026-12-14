@@ -2237,7 +2237,7 @@ async function scanAttach(files) {
       const name = scanName(r, pg, ext); const rec = { f: name, p: dir.join('/'), kb: Math.round(blob.size / 1024) };
       if (live) { const dh = await scanDirHandle(dir, true); const fh = await dh.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(blob); await w.close(); saved++; }
       else { await scanDownload(name, blob); rec.dl = 1; down++; }
-      list.push(rec);
+      list.push(rec); if (ocrAvailable()) setTimeout(() => ocrCheck(rec, blob, { O: r.O, D: r.D }), 0);
     }
     r.scans = list.sort((a, b) => scanPage(a.f) - scanPage(b.f));
     toast(saved ? `บันทึกรูป ${saved} หน้าในโฟลเดอร์ ${SCAN.name}/${dir.join('/')} แล้ว · กดบันทึกใบ OPD เพื่อเก็บรายการรูป` : `ดาวน์โหลดไฟล์ ${down} หน้าแล้ว ให้ย้ายไปไว้ในโฟลเดอร์ ${dir.join('/')} · กดบันทึกใบ OPD เพื่อเก็บรายการรูป`, 6000);
@@ -2266,7 +2266,7 @@ async function scanSync(doc) {
       try { const src = await scanFileOf(w.x); const dh = await scanDirHandle(w.p.split('/'), true); const fh = await dh.getFileHandle(w.f, { create: true }); const wr = await fh.createWritable(); await wr.write(src); await wr.close();
         const sd = await scanDirHandle(w.x.p.split('/'), false); await sd.removeEntry(w.x.f); moved++; } catch (e) { manual.push(`${w.x.p}/${w.x.f} → ${w.p}/${w.f}`); }
     } else manual.push(`${w.x.p}/${w.x.f} → ${w.p}/${w.f}`);
-    w.x.f = w.f; w.x.p = w.p;
+    w.x.f = w.f; w.x.p = w.p; delete w.x.chk;
   }
   doc.scans = list;
   if (moved) toast(`เปลี่ยนชื่อและย้ายรูปสแกน ${moved} ไฟล์ตามเลข OPD/วันที่ใหม่แล้ว`, 5000);
@@ -2282,8 +2282,9 @@ function scanCard(r) {
     <div class="row"><button type="button" class="btn plain" data-act="scanadd" ${ready ? '' : 'disabled title="กรอกเลข OPD และวันที่ก่อน"'}>แนบรูป/ไฟล์สแกน</button><input type="file" id="scanFile" accept="image/*,application/pdf" multiple hidden>
       <button type="button" class="btn ghost" data-act="scancam" ${ready ? '' : 'disabled'}>ถ่ายรูป</button><input type="file" id="scanCam" accept="image/*" capture="environment" hidden>
       <span class="note">${ready ? `ชื่อไฟล์ ${esc(scanName(r, 1, 'jpg'))} · โฟลเดอร์ ${esc(scanDir(r).join(' / '))}` : 'กรอกเลข OPD และวันที่ก่อนแนบรูป'}</span></div>
-    ${list.length ? `<div class="tbl-wrap"><table><tbody>${list.map((x, i) => `<tr><td>หน้า ${scanPage(x.f)}</td><td class="l mono">${esc(x.f)}</td><td class="l muted">${esc(x.p)}</td><td>${x.kb ? fmt(x.kb) + ' KB' : ''}${x.dl ? ' <span class="pill warn" title="ดาวน์โหลดไว้ ต้องย้ายไฟล์ไปไว้ในโฟลเดอร์เอง">ดาวน์โหลด</span>' : ''}</td><td><button type="button" class="btn sm plain" data-scanview="${i}">ดู</button> <button type="button" class="btn sm ghost" data-scandel="${i}">ลบ</button></td></tr>`).join('')}</tbody></table></div>` : ''}
-    <p class="note">ระบบย่อรูปให้ราว 200–400 KB ต่อหน้า (ไฟล์ PDF เก็บตามเดิม) · ถ้าแก้เลข OPD หรือวันที่ภายหลัง ระบบเปลี่ยนชื่อไฟล์และย้ายโฟลเดอร์ให้ตอนกดบันทึก</p></div>`;
+    ${list.length ? `<div class="tbl-wrap"><table><tbody>${list.map((x, i) => `<tr><td>หน้า ${scanPage(x.f)}</td><td class="l mono">${esc(x.f)}</td><td class="l muted">${esc(x.p)}</td><td>${x.kb ? fmt(x.kb) + ' KB' : ''}${x.dl ? ' <span class="pill warn" title="ดาวน์โหลดไว้ ต้องย้ายไฟล์ไปไว้ในโฟลเดอร์เอง">ดาวน์โหลด</span>' : ''}</td><td class="l">${ocrPill(x, r)}</td><td><button type="button" class="btn sm plain" data-scanview="${i}">ดู</button> <button type="button" class="btn sm ghost" data-scandel="${i}">ลบ</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${window.LAM_LOCAL && list.length ? `<div class="row"><button type="button" class="btn sm ghost" data-act="scanrecheck">ตรวจเลขในภาพอีกครั้ง</button></div>` : ''}
+    <p class="note">${window.LAM_LOCAL ? 'แนบรูปแล้วระบบอ่านเลข OPD ในภาพเทียบกับที่บันทึกให้ (อ่านลายมือได้ไม่แม่นทุกครั้ง ถ้าขึ้นเตือนให้เปิดรูปดูด้วยตา) · ' : ''}ระบบย่อรูปให้ราว 200–400 KB ต่อหน้า (ไฟล์ PDF เก็บตามเดิม) · ถ้าแก้เลข OPD หรือวันที่ภายหลัง ระบบเปลี่ยนชื่อไฟล์และย้ายโฟลเดอร์ให้ตอนกดบันทึก</p></div>`;
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act="scanpick"],[data-act="scanadd"],[data-act="scancam"]');
@@ -2357,6 +2358,91 @@ async function ownRenameApply(list, newName) {
   let k = 0; for (const r of list) { const { _id, ...doc } = r; await put('opd', _id, { ...doc, B: newName }); k++; }
   histDirty('opd'); if (k) toast(`เปลี่ยนชื่อในใบ OPD ${k} ใบแล้ว`, 4000);
 }
+
+/* ======================= ตรวจเลข OPD ในรูปสแกนด้วย OCR (Tesseract) ทำงานในเครื่อง ไม่ต้องต่ออินเทอร์เน็ต ======================= */
+// ไฟล์ OCR อยู่ในโฟลเดอร์ ocr/ ของแอปในเครื่อง โหลดเฉพาะตอนตรวจครั้งแรก
+var OCR = { w: null, p: null, off: false };
+async function ocrWorker() {
+  if (OCR.w) return OCR.w; if (OCR.off) throw new Error('off'); if (OCR.p) return OCR.p;
+  OCR.p = (async () => {
+    if (!window.Tesseract) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'ocr/tesseract.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('ไม่พบไฟล์ OCR')); document.head.appendChild(sc); });
+    const base = new URL('ocr/', location.href).href;
+    const w = await Tesseract.createWorker('eng', 1, { workerPath: base + 'worker.min.js', corePath: base + 'tesseract-core-simd-lstm.wasm.js', langPath: base, gzip: true, logger: () => {} });
+    await w.setParameters({ tessedit_char_whitelist: '0123456789/.-' });
+    OCR.w = w; return w;
+  })();
+  try { return await OCR.p; } catch (e) { OCR.off = true; OCR.p = null; throw e; }
+}
+const ocrAvailable = () => !OCR.off && !!window.LAM_LOCAL;
+async function ocrTop(blob) {
+  // เลขเล่ม/No. และวันที่อยู่ครึ่งบนของใบ: อ่านเฉพาะ 45% บนเพื่อลดตัวเลขอื่นที่ไม่เกี่ยว
+  const bmp = await createImageBitmap(blob); const h = Math.round(bmp.height * 0.45); const k = Math.min(2.5, 2000 / bmp.width);
+  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(h * k);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.filter = 'grayscale(1) contrast(1.4)'; g.drawImage(bmp, 0, 0, bmp.width, h, 0, 0, cv.width, cv.height);
+  const w = await ocrWorker(); const { data } = await w.recognize(cv); return data.text || '';
+}
+function ocrMatch(text, r) {
+  const groups = text.match(/\d+/g) || []; const flat = text.replace(/\s+/g, '');
+  const parts = s(r.O).split(/[\/\-\s]+/).filter(Boolean); const z = v => String(v).replace(/^0+/, '');
+  const hit = v => groups.some(g2 => z(g2) === z(v)) || flat.includes(v);
+  const found = parts.filter(hit).length;
+  const st = !parts.length ? 'skip' : found === parts.length ? 'ok' : found ? 'part' : 'miss';
+  let date = null;
+  if (r.D) { const [y, m, d] = r.D.split('-').map(Number); const yy = String(y + 543).slice(2); date = new RegExp(`(^|\\D)0?${d}\\s*[/.\\-]\\s*0?${m}\\s*[/.\\-]\\s*(${yy}|${y + 543}|${y})(\\D|$)`).test(text); }
+  return { st, seen: [...new Set(groups.filter(g2 => g2.length >= 2))].slice(0, 10).join(' '), date, at: Date.now() };
+}
+const OCR_TXT = { ok: ['good', 'เลขในภาพตรงกับที่บันทึก'], part: ['warn', 'พบเลขในภาพบางส่วน'], miss: ['bad', 'ไม่พบเลข OPD ที่บันทึกในภาพ'], skip: ['', 'ไม่ได้ตรวจ'], err: ['', 'ตรวจไม่ได้'], pdf: ['', 'ไฟล์ PDF ตรวจเลขไม่ได้'] };
+function ocrPill(x, r) {
+  const c = x.chk; if (!c) return x.ocrBusy ? '<span class="pill">กำลังตรวจเลข…</span>' : '';
+  const [cls, t] = OCR_TXT[c.st] || OCR_TXT.err;
+  const tip = c.seen ? `อ่านได้: ${c.seen}` : 'อ่านตัวเลขไม่ได้';
+  return `<span class="pill ${cls}" title="${esc(tip)}">${t}${c.st === 'miss' || c.st === 'part' ? ' · อ่านได้ ' + esc(c.seen || '–') : ''}</span>${c.date === false && c.st !== 'pdf' ? ' <span class="pill warn" title="ไม่พบวันที่ที่บันทึกในภาพ">วันที่?</span>' : ''}`;
+}
+async function ocrCheck(x, blob, r) {
+  if (/\.pdf$/i.test(x.f)) { x.chk = { st: 'pdf', at: Date.now() }; return; }
+  x.ocrBusy = 1; scheduleRender();
+  try { x.chk = ocrMatch(await ocrTop(blob), r); } catch (e) { x.chk = { st: 'err', at: Date.now() }; if (OCR.off) x.chk.msg = 'ไม่มีไฟล์ OCR'; }
+  delete x.ocrBusy; scheduleRender();
+}
+// ตรวจทั้งเดือน: ไฟล์อยู่ครบไหม ชื่อไฟล์ตรงกับเลข/วันที่ที่บันทึกไหม และเลขในภาพตรงไหม
+async function scanAudit() {
+  const rows = S.opd.filter(r => (r.scans || []).length); if (!rows.length) { toast('เดือนนี้ยังไม่มีใบ OPD ที่แนบรูป'); return; }
+  const live = SCAN_OK && SCAN.root && await scanPerm(true); const out = []; let k = 0;
+  for (const r of rows) {
+    k++; toast(`กำลังตรวจรูปสแกน ${k}/${rows.length}…`, 60000);
+    const scans = r.scans.map(x => ({ ...x })); let changed = false; const dir = scanDir(r).join('/');
+    for (const x of scans) {
+      const want = scanName(r, scanPage(x.f), (x.f.split('.').pop() || 'jpg').toLowerCase());
+      const o = { id: r._id, O: r.O, D: r.D, B: r.B, page: scanPage(x.f), f: x.f, p: x.p, nameOk: want === x.f && dir === x.p, want: dir + '/' + want, exists: null };
+      if (live) { try { const file = await scanFileOf(x); o.exists = true; if (ocrAvailable() && !/\.pdf$/i.test(x.f)) { try { x.chk = ocrMatch(await ocrTop(file), r); changed = true; } catch (e) {} } } catch (e) { o.exists = false; } }
+      o.chk = x.chk; out.push(o);
+    }
+    if (changed) { const { _id, ...doc } = r; try { await put('opd', _id, { ...doc, scans }); } catch (e) {} }
+  }
+  S.scanAudit = { at: Date.now(), m: S.month, rows: out, live, ocr: ocrAvailable() };
+  toast(`ตรวจรูปสแกนแล้ว ${out.length} หน้า`, 3000); render();
+}
+function scanAuditCard() {
+  const A = S.scanAudit; const has = S.opd.some(r => (r.scans || []).length); if (!has) return '';
+  const head = `<div class="row"><button class="btn plain" data-act="scanaudit">ตรวจรูปสแกนทั้งเดือน</button><span class="note">ตรวจว่าไฟล์อยู่ในโฟลเดอร์ครบ ชื่อไฟล์ตรงกับเลข OPD/วันที่ที่บันทึก${window.LAM_LOCAL ? ' และอ่านเลข OPD ในภาพเทียบกับที่บันทึก' : ''}</span></div>`;
+  if (!A || A.m !== S.month) return `<div class="card">${head}</div>`;
+  const bad = A.rows.filter(o => !o.nameOk || o.exists === false || (o.chk && (o.chk.st === 'miss' || o.chk.st === 'part')));
+  return `<div class="card">${head}<h3>ผลตรวจรูปสแกน ${fmt(A.rows.length)} หน้า · ${bad.length ? `<span class="pill bad">ควรตรวจ ${bad.length} หน้า</span>` : '<span class="pill good">ไม่พบปัญหา</span>'}</h3>
+    ${!A.live ? '<p class="note">เปิดโฟลเดอร์รูปไม่ได้ในหน้านี้ จึงตรวจได้เฉพาะชื่อไฟล์ ใช้แอปบนคอมพิวเตอร์ที่เลือกโฟลเดอร์ไว้เพื่อตรวจไฟล์และเลขในภาพ</p>' : ''}
+    <div class="tbl-wrap" style="max-height:360px;overflow:auto"><table><thead><tr><th class="l">เลข OPD</th><th class="l">วันที่</th><th class="l">เจ้าของ</th><th>หน้า</th><th class="l">ชื่อไฟล์</th><th class="l">ไฟล์</th><th class="l">เลขในภาพ</th></tr></thead><tbody>
+    ${(bad.length ? bad : A.rows).map(o => `<tr class="click" data-edit="${esc(o.id)}"><td class="l mono">${esc(o.O)}</td><td class="l">${dTh(o.D)}</td><td class="l">${esc(o.B)}</td><td>${o.page}</td>
+      <td class="l">${o.nameOk ? '<span class="pill good">ตรง</span>' : `<span class="pill bad">ไม่ตรง</span> <span class="muted">ควรเป็น ${esc(o.want)}</span>`}</td>
+      <td class="l">${o.exists === true ? 'มี' : o.exists === false ? '<span class="pill bad">ไม่พบไฟล์</span>' : '<span class="muted">ไม่ได้ตรวจ</span>'}</td>
+      <td class="l">${o.chk ? ocrPill({ chk: o.chk }) : '<span class="muted">ไม่ได้ตรวจ</span>'}</td></tr>`).join('')}</tbody></table></div>
+    ${bad.length ? `<p class="note">แสดงเฉพาะหน้าที่ควรตรวจ · คลิกแถวเพื่อเปิดใบ OPD · ชื่อไฟล์ไม่ตรง: เปิดใบแล้วกดบันทึก ระบบเปลี่ยนชื่อไฟล์ให้ · ผล OCR อ่านลายมือได้ไม่แม่นทุกครั้ง ให้เปิดรูปดูด้วยตาก่อนแก้เลข</p>` : ''}</div>`;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-act="scanaudit"]')) scanAudit(); });
+document.addEventListener('click', async e => {
+  if (!e.target.closest('[data-act="scanrecheck"]')) return; e.preventDefault();
+  const r = draft(); if (!(SCAN_OK && SCAN.root && await scanPerm(true))) { toast('เปิดโฟลเดอร์รูปไม่ได้'); return; }
+  for (const x of r.scans || []) { try { const f = await scanFileOf(x); await ocrCheck(x, f, r); } catch (err) { x.chk = { st: 'err', at: Date.now() }; } }
+  render(); toast('ตรวจแล้ว · กดบันทึกใบ OPD เพื่อเก็บผลตรวจ');
+});
 
 const TH_M = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const TH_MS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
@@ -2964,12 +3050,13 @@ function vList() {
   let rows = S.opd.map((r, i) => ({ r, i }));
   if (listQ) { const q = listQ.toLowerCase(); rows = rows.filter(({ r }) => [r.B, r.Q, r.AX, r.AX2, r.AX3, r.O].some(x => s(x).toLowerCase().includes(q))); }
   if (listVet) rows = rows.filter(({ r }) => listVet === '-' ? !s(r.P) : s(r.P) === listVet);
-  const flagOf = r => { const f = []; if (Math.abs(C.rowBalance(r)) > 0.001) f.push(['bad', 'ยอดไม่ตรง']); if (!s(r.P)) f.push(['warn', 'ไม่มีหมอ']); if (s(r.B) && !S.ownerMap.has(s(r.B)) && !has(r.J)) f.push(['warn', 'ไม่อยู่ในทะเบียน']); if (r.pppOv != null) f.push(['', 'PPP กำหนดเอง']); if ((r.co || []).length) f.push(['good', 'ร่วม: ' + r.co.join(', ')]); if (r.stu && r.stu.on) f.push(['good', 'นิสิต']); if ((r.scans || []).length) f.push(['', 'รูปสแกน ' + r.scans.length + ' หน้า']); if (s(r.AX) && !dxRef(r.AX)) f.push(['', 'ชื่อโรคไม่มาตรฐาน']); return f; };
+  const flagOf = r => { const f = []; if (Math.abs(C.rowBalance(r)) > 0.001) f.push(['bad', 'ยอดไม่ตรง']); if (!s(r.P)) f.push(['warn', 'ไม่มีหมอ']); if (s(r.B) && !S.ownerMap.has(s(r.B)) && !has(r.J)) f.push(['warn', 'ไม่อยู่ในทะเบียน']); if (r.pppOv != null) f.push(['', 'PPP กำหนดเอง']); if ((r.co || []).length) f.push(['good', 'ร่วม: ' + r.co.join(', ')]); if (r.stu && r.stu.on) f.push(['good', 'นิสิต']); if ((r.scans || []).length) { f.push(['', 'รูปสแกน ' + r.scans.length + ' หน้า']); if (r.scans.some(x => x.chk && (x.chk.st === 'miss' || x.chk.st === 'part'))) f.push(['warn', 'เลขในรูปไม่ตรง?']); } if (s(r.AX) && !dxRef(r.AX)) f.push(['', 'ชื่อโรคไม่มาตรฐาน']); return f; };
   return `
   <section class="sec-h"><h2>รายการ OPD ${mLabel(S.month)}</h2><p>${S.opd.length} ใบ · รวม ${fmt(R.opdTotal)} บาท · เงินสด ${fmt(R.opdCash)} · ค้างชำระ ${fmt(R.opdCredit)}</p><span class="sp"></span>${S.opd.length ? `<button class="btn plain" data-act="opdlistdl" title="ดาวน์โหลดรายการที่แสดงอยู่ (ตามคำค้นและสัตวแพทย์ที่เลือก)">ดาวน์โหลด Excel${listQ || listVet ? ` (${fmt(rows.length)} ใบที่กรองไว้)` : ''}</button>` : ''}<button class="btn" data-act="go" data-v="entry">+ ลง OPD</button></section>
   <div class="row"><input type="search" id="q_list" placeholder="ค้นชื่อเจ้าของ สัตว์ โรค เลข OPD" value="${esc(listQ)}" style="max-width:320px">
     <select id="q_vet" style="width:auto"><option value="">สัตวแพทย์ทุกคน</option>${vets().map(v => `<option ${listVet === v.key ? 'selected' : ''}>${esc(v.key)}</option>`).join('')}<option value="-" ${listVet === '-' ? 'selected' : ''}>ไม่ระบุ</option></select>
     <span class="note">คลิกแถวเพื่อแก้ไข</span></div>
+  ${scanAuditCard()}
   <div class="tbl-wrap"><table><thead><tr><th>#</th><th class="l">วันที่</th><th class="l">เลข OPD</th><th class="l">เจ้าของ</th><th class="l">สัตว์</th><th class="l">หมอ</th><th class="l">เวลา/งาน</th><th class="l">วินิจฉัย</th><th>รวม</th><th>เงินสด</th><th>ค้าง</th><th>PPP</th><th class="l">ตรวจสอบ</th></tr></thead><tbody>
   ${rows.map(({ r, i }) => { const f = flagOf(r); const p = C.pppRow(r); return `<tr class="click ${f.some(x => x[0] === 'bad') ? 'flag' : ''}" data-edit="${r._id}"><td>${i + 1}</td><td class="l">${dTh(r.D)}</td><td class="l mono">${esc(r.O)}</td><td class="l">${esc(r.B)}</td><td class="l">${esc(r.Q)}${has(r.J) || s(r.BR) ? `<br><small class="muted">${esc([s(r.BR), C.SPECIES[n(r.J)]].filter(Boolean).join(' · '))}</small>` : ''}</td><td class="l">${esc(r.P)}</td><td class="l">${['', 'ใน', 'หยุด', 'นอก'][n(r.H)] || ''}/${['', 'รักษา', 'ผ่าตัด'][n(r.I)] || ''}</td><td class="l wrap" style="min-width:140px">${esc(r.AX)}</td><td>${fz(C.rowTotal(r))}</td><td>${fz(r.AG)}</td><td>${fz(r.AH)}</td><td>${fz(p.total, 1)}</td><td class="l">${f.map(([c, t]) => `<span class="pill ${c}">${t}</span>`).join(' ')}</td></tr>`; }).join('') || `<tr><td colspan="13" class="empty">ยังไม่มีรายการ</td></tr>`}
   </tbody></table></div>`;
