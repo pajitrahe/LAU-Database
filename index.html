@@ -2592,7 +2592,8 @@ const breedOf = nm => C.breedFind(breeds(), nm);
 const breedNames = b => [b[3], ...(b[4] || [])].filter(Boolean);
 const assistants = () => (S.config.assistants && S.config.assistants.length ? S.config.assistants : C.ASSIST_DEFAULT);
 const farmAreaOf = nm => { const k = s(nm).replace(/\s+/g, ' '); if (!k) return null; const f = S.farm.find(x => s(x.AF).replace(/\s+/g, ' ') === k && x.area); return (f && f.area) || ((S.config && S.config.farmArea) || {})[k] || null; };
-const TEACHERS = ['อ.วันดี', 'อ.นิอร', 'อ.นภสภรณ์'];
+const TEACHERS_DEF = ['อ.วันดี', 'อ.นิอร', 'อ.นภสภรณ์'];
+const teachers = () => (S.config && S.config.teachers && S.config.teachers.length ? S.config.teachers : TEACHERS_DEF);
 const institutions = () => (S.config.institutions && S.config.institutions.length ? S.config.institutions : ['มก. คณะสัตวแพทยศาสตร์ (กพส.)', 'มก. คณะสัตวแพทยศาสตร์ (บางเขน)']);
 const dxRef = t => C.dxFind(t, S.config && S.config.dxAlias);
 const dxHint = t => { const d = dxRef(t); return d ? `<span class="pill good">อยู่ในรายชื่อโรค</span> ${d[0] !== s(t) ? esc(d[0]) + ' · ' : ''}${esc(d[1])} · ระบบ${esc(d[3])}` : s(t) ? '<span class="pill warn">ไม่อยู่ในรายชื่อโรค</span> ตรวจตัวสะกด หรือเลือกจากรายการ' : ''; };
@@ -2911,10 +2912,10 @@ function vEntry() {
         <div class="chips">${[...vets().map(v => [v.key, 'สัตวแพทย์']), ...assistants().map(a => [a, 'แต่งกีบ/ผู้ช่วย'])].filter(([k]) => k !== s(r.P)).map(([k, t]) => `<button type="button" class="chip" data-co="${esc(k)}" aria-pressed="${(r.co || []).includes(k)}">${esc(k)} <span class="k">${t}</span></button>`).join('')}</div></div>
       <div class="row"><label><input type="checkbox" id="s_on" ${r.stu && r.stu.on ? 'checked' : ''}> มีนิสิตฝึกงานร่วม</label>
       </div>
-      ${r.stu && r.stu.on ? (() => { const tcOther = s(r.stu.tc) && !TEACHERS.includes(s(r.stu.tc)); const yrs = ['ปี 1', 'ปี 2', 'ปี 3', 'ปี 4', 'ปี 5', 'ปี 6']; if (s(r.stu.yr) && !yrs.includes(s(r.stu.yr))) yrs.push(s(r.stu.yr)); return `<div class="grid">
+      ${r.stu && r.stu.on ? (() => { const tcOther = s(r.stu.tc) && !teachers().includes(s(r.stu.tc)); const yrs = ['ปี 1', 'ปี 2', 'ปี 3', 'ปี 4', 'ปี 5', 'ปี 6']; if (s(r.stu.yr) && !yrs.includes(s(r.stu.yr))) yrs.push(s(r.stu.yr)); return `<div class="grid">
         <div class="fld c5"><label for="s_inst">ชื่อสถาบัน</label><input type="text" id="s_inst" list="instList" value="${esc(r.stu.inst)}"><datalist id="instList">${institutions().map(x => `<option>${esc(x)}</option>`).join('')}</datalist></div>
         <div class="fld c2"><label for="s_yr">ชั้นปี</label><select id="s_yr">${yrs.map(y => `<option ${s(r.stu.yr) === y ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select></div>
-        <div class="fld c5"><span class="lab">อาจารย์</span><div class="chips">${TEACHERS.map(t => `<button type="button" class="chip" data-tc="${esc(t)}" aria-pressed="${s(r.stu.tc) === t}">${esc(t)}</button>`).join('')}<button type="button" class="chip" data-tc="__other" aria-pressed="${tcOther || !!r.stu.tcOther}">อื่นๆ(ระบุ)</button></div>
+        <div class="fld c5"><span class="lab">อาจารย์</span><div class="chips">${teachers().map(t => `<button type="button" class="chip" data-tc="${esc(t)}" aria-pressed="${s(r.stu.tc) === t}">${esc(t)}</button>`).join('')}<button type="button" class="chip" data-tc="__other" aria-pressed="${tcOther || !!r.stu.tcOther}">อื่นๆ(ระบุ)</button></div>
           ${tcOther || r.stu.tcOther ? `<input type="text" id="s_tc" value="${esc(tcOther ? r.stu.tc : '')}" placeholder="ชื่ออาจารย์" style="margin-top:6px">` : ''}</div>
       </div>`; })() : ''}
     </div>
@@ -2997,7 +2998,7 @@ function bindEntry() {
   const keepStu = () => { const t = draft().stu || {}; S.lastStu = { inst: t.inst, yr: t.yr || 'ปี 6', tc: t.tc }; };
   [['s_inst', 'inst'], ['s_yr', 'yr'], ['s_tc', 'tc']].forEach(([id, k]) => { const el = $('#' + id); if (el) el.addEventListener('change', e => { stuSet(k, k === 'n' ? (e.target.value === '' ? '' : +e.target.value) : s(e.target.value)); keepStu(); }); });
   $$('[data-tc]').forEach(b => b.addEventListener('click', () => { const r = draft(); r.stu = { ...(r.stu || {}) }; const v = b.dataset.tc;
-    if (v === '__other') { if (r.stu.tcOther || (s(r.stu.tc) && !TEACHERS.includes(s(r.stu.tc)))) { delete r.stu.tcOther; delete r.stu.tc; } else { r.stu.tcOther = true; delete r.stu.tc; setTimeout(() => { const i = $('#s_tc'); if (i) i.focus(); }, 30); } }
+    if (v === '__other') { if (r.stu.tcOther || (s(r.stu.tc) && !teachers().includes(s(r.stu.tc)))) { delete r.stu.tcOther; delete r.stu.tc; } else { r.stu.tcOther = true; delete r.stu.tc; setTimeout(() => { const i = $('#s_tc'); if (i) i.focus(); }, 30); } }
     else { delete r.stu.tcOther; if (r.stu.tc === v) delete r.stu.tc; else r.stu.tc = v; }
     keepStu(); scheduleRender(); }));
   const of = $('#ocrFile'); if (of) of.addEventListener('change', e => { const f = e.target.files[0]; if (f) ocrRead(f); e.target.value = ''; });
@@ -3915,9 +3916,10 @@ function vIO() {
       <input type="file" id="impFile" accept=".xlsx,.xlsm,.xls" multiple hidden>
       <div id="impOut">${IMP ? impPreview() : ''}</div></div>
     <div class="card c5"><h3>ตั้งค่า</h3>
-      <h3>ผู้ช่วย/เจ้าหน้าที่แต่งกีบ และสถาบันนิสิต</h3>
+      <h3>ผู้ช่วย/เจ้าหน้าที่แต่งกีบ อาจารย์ และสถาบันนิสิต</h3>
       <div class="fld"><label for="cfg_assist">รายชื่อผู้ช่วยที่เลือกได้ในใบ OPD (คั่นด้วยจุลภาค)</label><input type="text" id="cfg_assist" value="${esc(assistants().join(', '))}"></div>
-      <div class="fld"><label for="cfg_inst">สถาบันนิสิตที่ใช้บ่อย (คั่นด้วยจุลภาค)</label><input type="text" id="cfg_inst" value="${esc(institutions().join(', '))}"></div></div>
+      <div class="fld"><label for="cfg_inst">สถาบันนิสิตที่ใช้บ่อย (คั่นด้วยจุลภาค)</label><input type="text" id="cfg_inst" value="${esc(institutions().join(', '))}"></div>
+      <div class="fld"><label for="cfg_teach">รายชื่ออาจารย์ที่เลือกได้ในใบ OPD เมื่อมีนิสิต (คั่นด้วยจุลภาค)</label><input type="text" id="cfg_teach" value="${esc(teachers().join(', '))}"></div></div>
     ${breedCard()}
   </div>`;
 }
@@ -4028,8 +4030,8 @@ document.addEventListener('change', e => {
   if (e.target.id === 'impFile' && e.target.files.length) { onImportFiles([...e.target.files]); e.target.value = ''; }
   if (e.target.dataset && e.target.dataset.impm) { IMP.files[+e.target.dataset.impm].month = e.target.value; }
   if (e.target.dataset && e.target.dataset.imp) { IMP.sel[e.target.dataset.imp] = e.target.checked; }
-  if (e.target.id === 'cfg_assist' || e.target.id === 'cfg_inst') {
-    const list = e.target.value.split(',').map(x => x.trim()).filter(Boolean); const key = e.target.id === 'cfg_assist' ? 'assistants' : 'institutions';
+  if (e.target.id === 'cfg_assist' || e.target.id === 'cfg_inst' || e.target.id === 'cfg_teach') {
+    const list = e.target.value.split(/[,，]/).map(x => x.trim()).filter(Boolean); const key = e.target.id === 'cfg_assist' ? 'assistants' : e.target.id === 'cfg_teach' ? 'teachers' : 'institutions';
     put('config', 'main', { ...(S.config || {}), [key]: list }).then(() => { if (S.db) { S.config = { ...S.config, [key]: list }; render(); } toast('บันทึกแล้ว'); }).catch(() => toast('บันทึกไม่สำเร็จ'));
   }
   if (e.target.dataset && e.target.dataset.vet) {
