@@ -161,6 +161,7 @@ td .z{color:var(--muted)}
 .dlg-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:25;display:flex;align-items:center;justify-content:center;padding:16px}
 .dlg{background:var(--surface);border-radius:12px;max-width:560px;width:100%;padding:18px;display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto}
 .dlg h3{margin:0;font-family:var(--f-display)}
+.scanset>summary{cursor:pointer;font-size:14px;padding:2px 0;list-style-position:inside}.scanset[open]>summary{margin-bottom:6px}
 .dxlinks{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.dxlink{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);background:var(--surface);color:var(--accent);border-radius:999px;padding:1px 8px 1px 6px;font-size:12px;cursor:pointer;font-family:var(--f-mono)}.dxlink:hover{border-color:var(--accent);background:var(--accent-soft)}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}.sg{margin:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden;cursor:pointer}.sg:hover{border-color:var(--accent)}.sg-img{aspect-ratio:3/4;background:var(--sunk);display:flex;align-items:center;justify-content:center;color:var(--muted)}.sg-img img{width:100%;height:100%;object-fit:cover;object-position:top}.sg figcaption{padding:6px 9px;font-size:13px;line-height:1.35}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.pg{position:relative;border:2px solid var(--line);border-radius:8px;padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:4px;opacity:.6}.pg.on{border-color:var(--accent);opacity:1}.pg input{position:absolute;top:8px;left:8px}.pg-img{aspect-ratio:3/4;background:var(--sunk);display:flex;align-items:center;justify-content:center;border-radius:4px;overflow:hidden}.pg-img img{width:100%;height:100%;object-fit:cover;object-position:top}.pg small{font-size:11.5px;color:var(--muted);word-break:break-all}
@@ -2320,7 +2321,8 @@ async function pullOk() {
   pullFree(); PULL.items = [];
 }
 document.addEventListener('change', e => { const c = e.target.closest('[data-pull]'); if (!c) return; const x = PULL.items[+c.dataset.pull]; if (!x) return; x.on = c.checked; c.closest('.pg').classList.toggle('on', x.on); const k = PULL.items.filter(y => y.on).length; const b = $('[data-act="pullok"]'); if (b) { b.disabled = !k; b.textContent = `แนบ ${k} หน้าเข้า${scanLabel(scanRec(), scanKind())}`; } });
-var SGO = { run: false };
+var SGO = { run: false }, SCANSET_OPEN = false;
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('scanset')) SCANSET_OPEN = e.target.open; }, true);
 const scanWait = ms => new Promise(res => setTimeout(res, ms));
 async function scanGo() {
   const k = scanKind(); const r = scanRec(k); if (!scanReady(r, k)) { toast(scanNeed(k) + 'สแกน'); return; }
@@ -2358,12 +2360,12 @@ function scanCard(r, k) {
     : '<span class="note">หน้านี้บันทึกลงโฟลเดอร์เองไม่ได้ ระบบจะดาวน์โหลดไฟล์ที่ตั้งชื่อแล้วให้ · ใช้แอปบนคอมพิวเตอร์ (Chrome หรือ Edge) เพื่อบันทึกลงโฟลเดอร์และแบ่งโฟลเดอร์รายเดือนให้อัตโนมัติ</span>';
   const inRow = SCAN_OK ? `<div class="row">${SCAN.inbox ? `โฟลเดอร์เครื่องสแกน <b>${esc(SCAN.inName)}</b> <button type="button" class="btn sm ghost" data-act="scanpickin">เปลี่ยน</button>` : `<button type="button" class="btn sm ghost" data-act="scanpickin">ตั้งโฟลเดอร์เครื่องสแกน</button> <span class="note">เลือกโฟลเดอร์ LAU-Scan-Inbox ใน C:\\Users\\(ชื่อผู้ใช้)</span>`}</div>` : '';
   return `<div class="card c12"><h3>${k === 'hoof' ? 'รูปสแกนใบแต่งกีบ' : 'รูปสแกนใบ OPD'} ${list.length ? `<span class="pill good">${list.length} หน้า</span>` : ''}</h3>
-    <div class="row">${where}</div>${inRow}
+    ${SCAN_OK && SCAN.root && SCAN.inbox ? `<details class="scanset" ${SCANSET_OPEN ? 'open' : ''}><summary>ตั้งค่าโฟลเดอร์ <span class="muted">· เก็บใน ${esc(SCAN.name)} · เครื่องสแกน ${esc(SCAN.inName)}</span></summary><div class="row">${where}</div>${inRow}</details>` : `<div class="row">${where}</div>${inRow}`}
     <div class="row">${SCAN_OK ? (SGO.run ? `<button type="button" class="btn" disabled>กำลังสแกน…</button><button type="button" class="btn sm ghost" data-act="scanstop">หยุดรอ</button>` : `<button type="button" class="btn" data-act="scango" ${ready ? '' : `disabled title="${scanNeed(k)}"`}>สแกน</button>`) : ''}<button type="button" class="btn plain" data-act="scanadd" ${ready ? '' : `disabled title="${scanNeed(k)}"`}>แนบไฟล์</button><input type="file" id="scanFile" accept="image/*,application/pdf" multiple hidden>${SCAN_OK && SCAN.inbox && !SGO.run ? `<button type="button" class="btn sm ghost" data-act="scanpull" ${ready ? '' : 'disabled'} title="ใช้เมื่อสแกนแล้วรูปไม่เข้าเอง">ดึงไฟล์ค้างในโฟลเดอร์สแกน</button>` : ''}
       <span class="note">${ready ? `ชื่อไฟล์ ${esc(scanName(r, 1, 'jpg', k))} · โฟลเดอร์ ${esc(scanDir(r, k).join(' / '))}` : scanNeed(k) + 'แนบรูป'}</span></div>
     ${list.length ? `<div class="tbl-wrap"><table><tbody>${list.map((x, i) => `<tr><td>หน้า ${scanPage(x.f)}</td><td class="l mono">${esc(x.f)}</td><td class="l muted">${esc(x.p)}</td><td>${x.kb ? fmt(x.kb) + ' KB' : ''}${x.dl ? ' <span class="pill warn" title="ดาวน์โหลดไว้ ต้องย้ายไฟล์ไปไว้ในโฟลเดอร์เอง">ดาวน์โหลด</span>' : ''}</td><td class="l">${k === 'opd' ? ocrPill(x, r) : ''}</td><td><button type="button" class="btn sm plain" data-scanview="${i}">ดู</button> <button type="button" class="btn sm ghost" data-scandel="${i}">ลบ</button></td></tr>`).join('')}</tbody></table></div>` : ''}
     ${window.LAM_LOCAL && k === 'opd' && list.length ? `<div class="row"><button type="button" class="btn sm ghost" data-act="scanrecheck">ตรวจเลขในภาพอีกครั้ง</button></div>` : ''}
-    <p class="note">${window.LAM_LOCAL && k === 'opd' ? 'แนบรูปแล้วระบบอ่านเลข OPD ในภาพเทียบกับที่บันทึกให้ (อ่านลายมือได้ไม่แม่นทุกครั้ง ถ้าขึ้นเตือนให้เปิดรูปดูด้วยตา) · ' : ''}ระบบย่อรูปให้ราว 200–400 KB ต่อหน้า (ไฟล์ PDF เก็บตามเดิม) · ถ้าแก้เลข OPD หรือวันที่ภายหลัง ระบบเปลี่ยนชื่อไฟล์และย้ายโฟลเดอร์ให้ตอนกดบันทึก</p></div>`;
+    <p class="note">${window.LAM_LOCAL && k === 'opd' ? 'แนบรูปแล้วระบบอ่านเลขสีแดงหัวใบ (เล่มที่-No.) เทียบกับเลข OPD ที่บันทึกให้ · ' : ''}ระบบย่อรูปให้ราว 200–400 KB ต่อหน้า (ไฟล์ PDF เก็บตามเดิม) · ถ้าแก้เลข OPD หรือวันที่ภายหลัง ระบบเปลี่ยนชื่อไฟล์และย้ายโฟลเดอร์ให้ตอนกดบันทึก</p></div>`;
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act="scanpick"],[data-act="scanadd"],[data-act="scancam"]');
@@ -2447,35 +2449,47 @@ async function ocrWorker() {
     if (!window.Tesseract) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'ocr/tesseract.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('ไม่พบไฟล์ OCR')); document.head.appendChild(sc); });
     const base = new URL('ocr/', location.href).href;
     const w = await Tesseract.createWorker('eng', 1, { workerPath: base + 'worker.min.js', corePath: base + 'tesseract-core-simd-lstm.wasm.js', langPath: base, gzip: true, logger: () => {} });
-    await w.setParameters({ tessedit_char_whitelist: '0123456789/.-' });
+    await w.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '7' });
     OCR.w = w; return w;
   })();
   try { return await OCR.p; } catch (e) { OCR.off = true; OCR.p = null; throw e; }
 }
 const ocrAvailable = () => !OCR.off && !!window.LAM_LOCAL;
 async function ocrTop(blob) {
-  // เลขเล่ม/No. และวันที่อยู่ครึ่งบนของใบ: อ่านเฉพาะ 45% บนเพื่อลดตัวเลขอื่นที่ไม่เกี่ยว
-  const bmp = await createImageBitmap(blob); const h = Math.round(bmp.height * 0.45); const k = Math.min(2.5, 2000 / bmp.width);
-  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(h * k);
-  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.filter = 'grayscale(1) contrast(1.4)'; g.drawImage(bmp, 0, 0, bmp.width, h, 0, 0, cv.width, cv.height);
-  const w = await ocrWorker(); const { data } = await w.recognize(cv); return data.text || '';
+  // อ่านเฉพาะเลขพิมพ์สีแดงที่หัวใบ: "เล่มที่" (ซ้ายบน) และ "No." (ขวาบน) · คืนค่าเป็นข้อความ "เล่มที่-No." เช่น 1096-46
+  const bmp = await createImageBitmap(blob); const W = bmp.width, H = bmp.height;
+  const top = Math.round(H * 0.1); const k = Math.min(1, 1600 / W);
+  const cv = document.createElement('canvas'); cv.width = Math.round(W * k); cv.height = Math.round(top * k);
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, W, top, 0, 0, cv.width, cv.height);
+  const src = g.getImageData(0, 0, cv.width, cv.height).data; const cw = cv.width, ch = cv.height;
+  const red = new Uint8Array(cw * ch);
+  for (let i = 0, p = 0; p < red.length; p++, i += 4) { const r = src[i], gg = src[i + 1], b = src[i + 2]; red[p] = r > 120 && r - gg > 55 && r - b > 45 ? 1 : 0; }
+  const w = await ocrWorker();
+  const part = async (x0, x1) => {
+    let minx = 1e9, maxx = -1, miny = 1e9, maxy = -1, cnt = 0;
+    for (let y = 0; y < ch; y++) for (let x = x0; x < x1; x++) if (red[y * cw + x]) { cnt++; if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y; }
+    if (cnt < 30) return '';
+    const pad = 12, bw = maxx - minx + 1, bh = maxy - miny + 1; const s2 = Math.max(1, Math.min(4, 70 / bh));
+    const o = document.createElement('canvas'); o.width = Math.round((bw + pad * 2) * s2); o.height = Math.round((bh + pad * 2) * s2);
+    const og = o.getContext('2d'); og.fillStyle = '#fff'; og.fillRect(0, 0, o.width, o.height); og.fillStyle = '#000';
+    for (let y = miny; y <= maxy; y++) for (let x = minx; x <= maxx; x++) if (red[y * cw + x]) og.fillRect(Math.floor((x - minx + pad) * s2), Math.floor((y - miny + pad) * s2), Math.ceil(s2), Math.ceil(s2));
+    const { data } = await w.recognize(o); return (data.text || '').replace(/\D+/g, '');
+  };
+  const book = await part(0, Math.round(cw * 0.4)); const no = await part(Math.round(cw * 0.75), cw);
+  return `${book}-${no}`;
 }
 function ocrMatch(text, r) {
-  const groups = text.match(/\d+/g) || []; const flat = text.replace(/\s+/g, '');
-  const parts = s(r.O).split(/[\/\-\s]+/).filter(Boolean); const z = v => String(v).replace(/^0+/, '');
-  const hit = v => groups.some(g2 => z(g2) === z(v)) || flat.includes(v);
-  const found = parts.filter(hit).length;
-  const st = !parts.length ? 'skip' : found === parts.length ? 'ok' : found ? 'part' : 'miss';
-  let date = null;
-  if (r.D) { const [y, m, d] = r.D.split('-').map(Number); const yy = String(y + 543).slice(2); date = new RegExp(`(^|\\D)0?${d}\\s*[/.\\-]\\s*0?${m}\\s*[/.\\-]\\s*(${yy}|${y + 543}|${y})(\\D|$)`).test(text); }
-  return { st, seen: [...new Set(groups.filter(g2 => g2.length >= 2))].slice(0, 10).join(' '), date, at: Date.now() };
+  const [book = '', no = ''] = String(text).split('-'); const z = v => String(v).replace(/^0+/, '');
+  const [eb = '', en = ''] = s(r.O).split(/[\/\-\s]+/).filter(Boolean);
+  const okB = !!eb && z(book) === z(eb), okN = !!en && z(no) === z(en);
+  const st = !eb ? 'skip' : (!book && !no) ? 'none' : okB && (okN || !en) ? 'ok' : okB || okN ? 'part' : 'miss';
+  return { st, bad: st === 'part' ? (okB ? 'no' : 'book') : undefined, seen: book || no ? `${book || '?'}-${no || '?'}` : '', at: Date.now() };
 }
-const OCR_TXT = { ok: ['good', 'เลขในภาพตรงกับที่บันทึก'], part: ['warn', 'พบเลขในภาพบางส่วน'], miss: ['bad', 'ไม่พบเลข OPD ที่บันทึกในภาพ'], skip: ['', 'ไม่ได้ตรวจ'], err: ['', 'ตรวจไม่ได้'], pdf: ['', 'ไฟล์ PDF ตรวจเลขไม่ได้'] };
+const OCR_TXT = { ok: ['good', 'เลข OPD ในภาพตรง'], part: ['bad', 'เลข OPD ในภาพไม่ตรง'], miss: ['bad', 'เลข OPD ในภาพไม่ตรง'], none: ['warn', 'อ่านเลขสีแดงหัวใบไม่ได้'], skip: ['', 'ไม่ได้ตรวจ'], err: ['', 'ตรวจไม่ได้'], pdf: ['', 'ไฟล์ PDF ตรวจเลขไม่ได้'] };
 function ocrPill(x, r) {
   const c = x.chk; if (!c) return x.ocrBusy ? '<span class="pill">กำลังตรวจเลข…</span>' : '';
-  const [cls, t] = OCR_TXT[c.st] || OCR_TXT.err;
-  const tip = c.seen ? `อ่านได้: ${c.seen}` : 'อ่านตัวเลขไม่ได้';
-  return `<span class="pill ${cls}" title="${esc(tip)}">${t}${c.st === 'miss' || c.st === 'part' ? ' · อ่านได้ ' + esc(c.seen || '–') : ''}</span>${c.date === false && c.st !== 'pdf' ? ' <span class="pill warn" title="ไม่พบวันที่ที่บันทึกในภาพ">วันที่?</span>' : ''}`;
+  const [cls, t0] = OCR_TXT[c.st] || OCR_TXT.err; const t = c.st === 'part' ? (c.bad === 'book' ? 'เล่มที่ในภาพไม่ตรง' : 'No. ในภาพไม่ตรง') : t0;
+  return `<span class="pill ${cls}" title="อ่านเลขสีแดงหัวใบ (เล่มที่-No.)">${t}${c.seen ? ' · ในภาพ ' + esc(c.seen) : ''}</span>`;
 }
 async function ocrCheck(x, blob, r) {
   if (/\.pdf$/i.test(x.f)) { x.chk = { st: 'pdf', at: Date.now() }; return; }
@@ -2505,7 +2519,7 @@ function scanAuditCard() {
   const A = S.scanAudit; const has = S.opd.some(r => (r.scans || []).length); if (!has) return '';
   const head = `<div class="row"><button class="btn plain" data-act="scanaudit">ตรวจรูปสแกนทั้งเดือน</button><span class="note">ตรวจว่าไฟล์อยู่ในโฟลเดอร์ครบ ชื่อไฟล์ตรงกับเลข OPD/วันที่ที่บันทึก${window.LAM_LOCAL ? ' และอ่านเลข OPD ในภาพเทียบกับที่บันทึก' : ''}</span></div>`;
   if (!A || A.m !== S.month) return `<div class="card">${head}</div>`;
-  const bad = A.rows.filter(o => !o.nameOk || o.exists === false || (o.chk && (o.chk.st === 'miss' || o.chk.st === 'part')));
+  const bad = A.rows.filter(o => !o.nameOk || o.exists === false || (o.chk && (o.chk.st === 'miss' || o.chk.st === 'part' || o.chk.st === 'none')));
   return `<div class="card">${head}<h3>ผลตรวจรูปสแกน ${fmt(A.rows.length)} หน้า · ${bad.length ? `<span class="pill bad">ควรตรวจ ${bad.length} หน้า</span>` : '<span class="pill good">ไม่พบปัญหา</span>'}</h3>
     ${!A.live ? '<p class="note">เปิดโฟลเดอร์รูปไม่ได้ในหน้านี้ จึงตรวจได้เฉพาะชื่อไฟล์ ใช้แอปบนคอมพิวเตอร์ที่เลือกโฟลเดอร์ไว้เพื่อตรวจไฟล์และเลขในภาพ</p>' : ''}
     <div class="tbl-wrap" style="max-height:360px;overflow:auto"><table><thead><tr><th class="l">เลข OPD</th><th class="l">วันที่</th><th class="l">เจ้าของ</th><th>หน้า</th><th class="l">ชื่อไฟล์</th><th class="l">ไฟล์</th><th class="l">เลขในภาพ</th></tr></thead><tbody>
@@ -2864,7 +2878,7 @@ function vEntry() {
     <div class="card c12"><h3>ข้อมูลทั่วไป</h3>
       <div class="grid">
         <div class="fld c4"><label for="f_D">วันที่</label><input type="date" id="f_D" data-f="D" value="${esc(r.D)}"></div>
-        <div class="fld c4"><label for="f_O">เล่มที่/เลขที่ OPD</label><input type="text" id="f_O" data-f="O" value="${esc(r.O)}" placeholder="เช่น 1092/38"></div>
+        <div class="fld c4"><label for="f_O">เล่มที่/เลขที่ OPD</label><input type="text" id="f_O" data-f="O" value="${esc(r.O)}" placeholder="เช่น 1092/38"${opdDups(r).length ? ' style="border-color:var(--bad)"' : ''}>${opdDupHint(r)}</div>
         <div class="fld c4"><label for="f_P">สัตวแพทย์</label><select id="f_P" data-f="P"><option value="">— เลือก —</option>${vets().map(v => `<option ${s(r.P) === v.key ? 'selected' : ''}>${esc(v.key)}</option>`).join('')}${s(r.P) && !vets().some(v => v.key === s(r.P)) ? `<option selected>${esc(r.P)}</option>` : ''}</select></div>
         <div class="fld c8 rel"><label for="f_B">ชื่อเจ้าของ</label><input type="text" id="f_B" data-f="B" value="${esc(r.B)}" placeholder="พิมพ์ชื่อ บางส่วนของชื่อ หรือเบอร์โทร">
           <div id="ownSugg" class="sugg" hidden></div></div>
@@ -3040,6 +3054,26 @@ function opdConfirm(doc) {
   setTimeout(() => { const b = $('#opdOk'); if (b) b.focus(); }, 30);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-act="opdok"]'); if (!b) return; b.disabled = true; dlgClose(); saveOpd(true); });
+/* ---- เลข OPD ซ้ำ: เลขเล่ม/No. เป็นเลขอ้างอิงเคส ห้ามซ้ำทุกเดือน (เทียบแบบไม่สนเลข 0 นำหน้า ช่องว่าง และ - กับ /) ---- */
+const opdKey = o => s(o).replace(/\s+/g, '').split(/[\/\-–]+/).filter(Boolean).map(p => p.replace(/^0+(?=\d)/, '')).join('/');
+const opdMonthOf = x => x.m || s(x.D).slice(0, 7);
+function opdDups(r) {
+  const k = opdKey(r && r.O); if (!k) return [];
+  const me = S.editId; const out = [];
+  S.opd.forEach(x => { if (x._id !== me && opdKey(x.O) === k) out.push(x); });
+  (HIST.opd || []).forEach(x => { if (x._id !== me && opdMonthOf(x) !== S.month && opdKey(x.O) === k) out.push(x); });
+  return out;
+}
+function opdDupKeys() {
+  const c = new Map(); const add = x => { const k = opdKey(x.O); if (k) c.set(k, (c.get(k) || 0) + 1); };
+  S.opd.forEach(add); (HIST.opd || []).forEach(x => { if (opdMonthOf(x) !== S.month) add(x); });
+  if (!HIST.opd && !HIST.loading) setTimeout(histLoad, 0); return c;
+}
+function opdDupHint(r) {
+  if (!s(r.O)) return ''; if (!HIST.opd && !HIST.loading) setTimeout(histLoad, 0);
+  const d = opdDups(r); if (!d.length) return '';
+  return `<span class="hint" style="color:var(--bad)">เลข OPD นี้ใช้แล้ว: ${d.slice(0, 3).map(x => `${dTh(x.D)} · ${esc(s(x.B) || 'ไม่มีชื่อ')}`).join(', ')}${d.length > 3 ? ` และอีก ${d.length - 3} ใบ` : ''} · บันทึกไม่ได้จนกว่าจะแก้เลข</span>`;
+}
 async function saveOpd(confirmed) {
   const r = draft();
   if (!s(r.B) && !has(r.H)) { toast('กรอกชื่อเจ้าของก่อนบันทึก'); return; }
@@ -3049,6 +3083,7 @@ async function saveOpd(confirmed) {
   { const b = breedOf(doc.BR); if (b) { doc.J = b[1]; if (b[2]) doc.F = b[2]; } }
   if (n(doc.AH) > 0 && s(doc.INV)) doc.INV = invNorm(doc.INV); else delete doc.INV;
   if (!has(doc.J)) { toast('เลือกพันธุ์หรือชนิดสัตว์ก่อนบันทึก'); return; }
+  if (s(doc.O)) { if (!HIST.opd) { if (!HIST.loading) histLoad(); for (let i = 0; i < 50 && !HIST.opd; i++) await new Promise(res => setTimeout(res, 100)); } const dd = opdDups(doc); if (dd.length) { toast(`เลข OPD ${s(doc.O)} ซ้ำกับใบวันที่ ${dTh(dd[0].D)} · ${s(dd[0].B) || 'ไม่มีชื่อ'} · แก้เลข OPD ก่อนบันทึก`, 8000); render(); return; } }
   if (!confirmed) { opdConfirm(doc); return; }
   if (!S.editId) doc.seq = Date.now();
   doc.ts = Date.now();
@@ -3129,7 +3164,7 @@ function vList() {
   let rows = S.opd.map((r, i) => ({ r, i }));
   if (listQ) { const q = listQ.toLowerCase(); rows = rows.filter(({ r }) => [r.B, r.Q, r.AX, r.AX2, r.AX3, r.O].some(x => s(x).toLowerCase().includes(q))); }
   if (listVet) rows = rows.filter(({ r }) => listVet === '-' ? !s(r.P) : s(r.P) === listVet);
-  const flagOf = r => { const f = []; if (Math.abs(C.rowBalance(r)) > 0.001) f.push(['bad', 'ยอดไม่ตรง']); if (!s(r.P)) f.push(['warn', 'ไม่มีหมอ']); if (s(r.B) && !S.ownerMap.has(s(r.B)) && !has(r.J)) f.push(['warn', 'ไม่อยู่ในทะเบียน']); if (r.pppOv != null) f.push(['', 'PPP กำหนดเอง']); if ((r.co || []).length) f.push(['good', 'ร่วม: ' + r.co.join(', ')]); if (r.stu && r.stu.on) f.push(['good', 'นิสิต']); if ((r.scans || []).length) { f.push(['', 'รูปสแกน ' + r.scans.length + ' หน้า']); if (r.scans.some(x => x.chk && (x.chk.st === 'miss' || x.chk.st === 'part'))) f.push(['warn', 'เลขในรูปไม่ตรง?']); } if (s(r.AX) && !dxRef(r.AX)) f.push(['', 'ชื่อโรคไม่มาตรฐาน']); return f; };
+  const DUPK = opdDupKeys(); const flagOf = r => { const f = []; if ((DUPK.get(opdKey(r.O)) || 0) > 1) f.push(['bad', 'เลข OPD ซ้ำ']); if (Math.abs(C.rowBalance(r)) > 0.001) f.push(['bad', 'ยอดไม่ตรง']); if (!s(r.P)) f.push(['warn', 'ไม่มีหมอ']); if (s(r.B) && !S.ownerMap.has(s(r.B)) && !has(r.J)) f.push(['warn', 'ไม่อยู่ในทะเบียน']); if (r.pppOv != null) f.push(['', 'PPP กำหนดเอง']); if ((r.co || []).length) f.push(['good', 'ร่วม: ' + r.co.join(', ')]); if (r.stu && r.stu.on) f.push(['good', 'นิสิต']); if ((r.scans || []).length) { f.push(['', 'รูปสแกน ' + r.scans.length + ' หน้า']); if (r.scans.some(x => x.chk && (x.chk.st === 'miss' || x.chk.st === 'part'))) f.push(['warn', 'เลขในรูปไม่ตรง?']); } if (s(r.AX) && !dxRef(r.AX)) f.push(['', 'ชื่อโรคไม่มาตรฐาน']); return f; };
   return `
   <section class="sec-h"><h2>รายการ OPD ${mLabel(S.month)}</h2><p>${S.opd.length} ใบ · รวม ${fmt(R.opdTotal)} บาท · เงินสด ${fmt(R.opdCash)} · ค้างชำระ ${fmt(R.opdCredit)}</p><span class="sp"></span>${S.opd.length ? `<button class="btn plain" data-act="opdlistdl" title="ดาวน์โหลดรายการที่แสดงอยู่ (ตามคำค้นและสัตวแพทย์ที่เลือก)">ดาวน์โหลด Excel${listQ || listVet ? ` (${fmt(rows.length)} ใบที่กรองไว้)` : ''}</button>` : ''}<button class="btn" data-act="go" data-v="entry">+ ลง OPD</button></section>
   <div class="row"><input type="search" id="q_list" placeholder="ค้นชื่อเจ้าของ สัตว์ โรค เลข OPD" value="${esc(listQ)}" style="max-width:320px">
@@ -3632,6 +3667,71 @@ function rCheck(R) {
 /* ======================= OWNERS ======================= */
 let ownQ = '', ownEdit = null, ownFilter = '';
 const ownerAddr = o => [o.a, o.tb && 'ต.' + o.tb, o.ap && 'อ.' + o.ap].filter(Boolean).join(' ');
+/* ---- เจ้าของซ้ำในทะเบียน: เทียบเบอร์โทร ชื่อ (ไม่สนคำนำหน้า/ช่องว่าง) และที่อยู่ · รวมเป็นรายเดียวได้ ---- */
+const ownNameKey = nm => s(nm).replace(/^(นางสาว|นาย|นาง|น\.ส\.|คุณ|ด\.ช\.|ด\.ญ\.)\s*/, '').replace(/[\s.]+/g, '');
+const ownPhones = t => (s(t).match(/\d[\d\-\s]{7,}\d/g) || []).map(x => x.replace(/\D/g, '')).filter(x => x.length >= 9).map(x => x.slice(-9));
+const ownAddrKey = o => { const a = s(o.a).replace(/หมู่ที่|หมู่|ม\./g, 'ม').replace(/\s+/g, ''); return a && (s(o.tb) || s(o.ap)) ? [a, s(o.tb).replace(/\s+/g, ''), s(o.ap).replace(/\s+/g, '')].join('|') : ''; };
+var OWNDUP = { src: null, groups: [], of: new Map() }, _mergeRes = null;
+function ownDupScan() {
+  if (OWNDUP.src === S.owners) return OWNDUP;
+  const L = S.owners; const par = L.map((_, i) => i); const root = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+  const why = new Map(); const first = new Map();
+  const link = (key, i, tag) => { if (!key) return; const j = first.get(key); if (j === undefined) { first.set(key, i); return; } par[root(i)] = root(j); [i, j].forEach(x => { if (!why.has(x)) why.set(x, new Set()); why.get(x).add(tag); }); };
+  L.forEach((o, i) => { ownPhones(o.t).forEach(p => link('p:' + p, i, 'เบอร์ซ้ำ')); const nk = ownNameKey(o.n); if (nk) link('n:' + nk, i, 'ชื่อซ้ำ'); const ak = ownAddrKey(o); if (ak) link('a:' + ak, i, 'ที่อยู่ซ้ำ'); });
+  const g = new Map(); why.forEach((_, i) => { const r = root(i); if (!g.has(r)) g.set(r, []); g.get(r).push(i); });
+  const groups = [...g.values()].filter(a => a.length > 1).map(a => a.map(i => ({ o: L[i], why: [...why.get(i)] })));
+  const strong = gr => gr.some(x => x.why.some(w => w !== 'ที่อยู่ซ้ำ'));
+  groups.sort((a, b) => strong(b) - strong(a) || b.length - a.length);
+  const of = new Map(); groups.forEach((gr, gi) => gr.forEach(x => of.set(x.o.n, { gi, why: x.why })));
+  OWNDUP = { src: L, groups, of }; return OWNDUP;
+}
+function ownDupPill(o) { const d = ownDupScan().of.get(o.n); return d ? ` <span class="pill ${d.why.some(w => w !== 'ที่อยู่ซ้ำ') ? 'bad' : 'warn'}" title="${esc(d.why.join(' · '))}">อาจซ้ำ</span>` : ''; }
+function ownDupHint(e) {
+  const D = ownDupScan(); const d = D.of.get(e.n); if (!d) return '';
+  const others = D.groups[d.gi].filter(x => x.o.n !== e.n);
+  return `<div class="fld c12"><span class="hint" style="color:var(--bad)">อาจซ้ำกับ ${others.map(x => `<b>${esc(x.o.n)}</b> (${esc(x.why.join(', '))})`).join(', ')} · <button type="button" class="btn sm ghost" data-act="owndupview">ดูและรวมรายการซ้ำ</button></span></div>`;
+}
+const ownFilled = o => ['t', 'a', 'tb', 'ap', 'pv', 'z'].filter(k => s(o[k])).length;
+function ownDupView() {
+  const D = ownDupScan(); if (!D.groups.length) return '<div class="card empty">ไม่พบเจ้าของที่อาจซ้ำ</div>';
+  const shown = D.groups.slice(0, 80);
+  return `<div class="card"><h3>เจ้าของที่อาจซ้ำ ${fmt(D.groups.length)} กลุ่ม</h3><p class="note">เทียบเบอร์โทร ชื่อ (ไม่สนคำนำหน้าและช่องว่าง) และที่อยู่ · กลุ่มที่ซ้ำเฉพาะที่อยู่อาจเป็นคนในบ้านเดียวกัน ให้ตรวจก่อนรวม · เลือกรายการที่จะเก็บ ติ๊ก "รวม" ที่รายการที่ซ้ำจริง (ที่อยู่ซ้ำอย่างเดียวไม่ได้ติ๊กไว้ให้) แล้วกด "รวมเป็นรายเดียว" ข้อมูลที่ว่างจะเติมจากรายการที่รวม และใบ OPD ที่ใช้ชื่ออื่นในกลุ่มจะเปลี่ยนเป็นชื่อที่เก็บ (ถามก่อน)</p>
+  ${shown.map((gr, gi) => { const best = gr.reduce((b, x, i) => (ownFilled(x.o) > ownFilled(gr[b].o) || (ownFilled(x.o) === ownFilled(gr[b].o) && s(x.o.d) && s(x.o.d) < s(gr[b].o.d || '9')) ? i : b), 0);
+    return `<div class="tbl-wrap" style="margin-bottom:10px"><table><thead><tr><th>เก็บ</th><th>รวม</th><th class="l">ชื่อ - นามสกุล</th><th class="l">ที่อยู่</th><th class="l">จังหวัด</th><th class="l">เบอร์โทร</th><th class="l">วันที่เพิ่ม</th><th class="l">ซ้ำเพราะ</th></tr></thead><tbody>
+    ${gr.map((x, i) => `<tr><td><input type="radio" name="dk${gi}" value="${i}" ${i === best ? 'checked' : ''} aria-label="เก็บ ${esc(x.o.n)}"></td><td><input type="checkbox" data-dupin="${gi}:${i}" ${x.why.some(w => w !== 'ที่อยู่ซ้ำ') ? 'checked' : ''} aria-label="รวม ${esc(x.o.n)}"></td><td class="l"><b>${esc(x.o.n)}</b></td><td class="l wrap">${esc(ownerAddr(x.o))}</td><td class="l">${esc(x.o.pv || '')}</td><td class="l">${esc(x.o.t)}</td><td class="l">${dTh(x.o.d)}</td><td class="l">${x.why.map(w => `<span class="pill ${w === 'ที่อยู่ซ้ำ' ? 'warn' : 'bad'}">${w}</span>`).join(' ')}</td></tr>`).join('')}
+    <tr><td colspan="8"><div class="row end"><button class="btn sm" data-ownmerge="${gi}">รวมเป็นรายเดียว</button></div></td></tr></tbody></table></div>`; }).join('')}
+  ${D.groups.length > shown.length ? `<p class="note">แสดง ${shown.length} กลุ่มแรก รวมแล้วรายการที่เหลือจะขึ้นมาแทน</p>` : ''}</div>`;
+}
+async function ownMerge(gi) {
+  const D = ownDupScan(); const gr = D.groups[gi]; if (!gr) return;
+  const sel = document.querySelector(`input[name="dk${gi}"]:checked`); const ki = sel ? +sel.value : 0; const keep = gr[ki].o;
+  const others = gr.filter((x, i) => i !== ki && (document.querySelector(`[data-dupin="${gi}:${i}"]`) || {}).checked).map(x => x.o);
+  if (!others.length) { toast('ติ๊กช่อง "รวม" ของรายการที่จะรวมเข้ากับรายการที่เก็บ'); return; }
+  if (!HIST.opd) { if (!HIST.loading) histLoad(); for (let i = 0; i < 80 && !HIST.opd; i++) await new Promise(res => setTimeout(res, 100)); }
+  const names = new Set(others.map(o => nz(o.n))); const opds = (HIST.opd || []).filter(r => names.has(nz(r.B)));
+  const yes = await new Promise(res => { _mergeRes = res; dlg(`<h3>รวมเป็น ${esc(keep.n)}</h3>
+    <p>ลบออกจากทะเบียน: ${others.map(o => `<b>${esc(o.n)}</b>`).join(', ')}</p>
+    <p>${opds.length ? `เปลี่ยนชื่อเจ้าของในใบ OPD <b>${opds.length}</b> ใบเป็น <b>${esc(keep.n)}</b> ประวัติจะรวมอยู่ใต้ชื่อนี้` : 'ไม่มีใบ OPD ที่ใช้ชื่อเหล่านี้'}</p>
+    <p class="note">ข้อมูลที่ว่างในรายการที่เก็บจะเติมจากรายการที่รวม · เบอร์โทรที่ต่างกันจะเก็บไว้ทั้งหมด · รายการในแท็บลูกหนี้และงานแต่งกีบไม่เปลี่ยน</p>
+    <div class="row end"><button class="btn plain" data-mergeans="no">ยกเลิก</button><button class="btn" data-mergeans="yes">รวม</button></div>`); });
+  if (!yes) return;
+  const { _c, _i, ...m } = keep; const all = [keep, ...others];
+  others.forEach(o => { ['a', 'tb', 'ap', 'pv', 'z'].forEach(k => { if (!s(m[k]) && s(o[k])) m[k] = o[k]; }); if (o.d && (!m.d || o.d < m.d)) m.d = o.d; if (!m.k && o.k) m.k = o.k; });
+  { const ss = [...new Set(all.flatMap(o => C.ownerSpecies(o)))].slice(0, 3); if (ss.length) { m.ss = ss; m.s = ss[0]; } }
+  { const seen = new Set(), ph = []; all.forEach(o => s(o.t).split(/\s*[,/]\s*/).filter(Boolean).forEach(t => { const k = ownPhones(t)[0] || t; if (!seen.has(k)) { seen.add(k); ph.push(t); } })); if (ph.length) m.t = ph.join(', '); }
+  if (m.pv && C.GROUP_OF(m.pv)) m.p = C.GROUP_OF(m.pv);
+  const gone = new Set(others.map(o => o.n));
+  try {
+    for (const [cid, items] of Object.entries(S.chunks)) { if (!items.some(x => gone.has(x.n) || x.n === keep.n)) continue; await put('owners', cid, { items: items.filter(x => !gone.has(x.n)).map(x => x.n === keep.n ? m : x) }); }
+    if (opds.length) await ownRenameApply(opds, keep.n);
+    toast(`รวม ${others.length + 1} รายการเป็น ${keep.n} แล้ว`, 4000); ownEdit = null; render();
+  } catch (err) { toast('รวมไม่สำเร็จ: ' + (err.message || err.code), 6000); }
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-mergeans]'); if (a && _mergeRes) { const r = _mergeRes; _mergeRes = null; dlgClose(); r(a.dataset.mergeans === 'yes'); return; }
+  const mg = e.target.closest('[data-ownmerge]'); if (mg) { e.preventDefault(); ownMerge(+mg.dataset.ownmerge); return; }
+  if (e.target.closest('[data-act="owndupview"]')) { e.preventDefault(); ownFilter = 'dup'; ownEdit = null; render(); }
+});
 function vOwners() {
   const noPv = S.owners.filter(o => !o.pv), mism = S.owners.filter(o => o.pv && C.GROUP_OF(o.pv) !== o.p);
   let list;
@@ -3642,18 +3742,18 @@ function vOwners() {
   return `<section class="sec-h"><h2>ทะเบียนเจ้าของ</h2><p>${fmt(S.owners.length)} ราย</p><span class="sp"></span>${S.owners.some(o => o.pv === undefined) || mism.length ? '<button class="btn plain" data-act="ownsplit">แยกจังหวัดจากที่อยู่ และปรับรหัสพื้นที่ให้ตรง</button>' : ''}<button class="btn" data-act="ownnew">+ เพิ่มเจ้าของ</button></section>
   ${e ? ownerForm(e) + (e._c ? ownerHist(e.n) : '') : ''}
   <div class="card"><h3>จำนวนเจ้าของตามจังหวัด</h3><div class="chips">${Object.entries(byPv).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="pill">${esc(k)} ${fmt(v)}</span>`).join('')}</div>
-    <div class="row"><button class="chip" data-ownf="" aria-pressed="${!ownFilter}">ทั้งหมด</button><button class="chip" data-ownf="nopv" aria-pressed="${ownFilter === 'nopv'}">ยังไม่ระบุจังหวัด ${noPv.length}</button><button class="chip" data-ownf="mism" aria-pressed="${ownFilter === 'mism'}">จังหวัดไม่ตรงกับพื้นที่รายงาน ${mism.length}</button></div>
+    <div class="row"><button class="chip" data-ownf="" aria-pressed="${!ownFilter}">ทั้งหมด</button><button class="chip" data-ownf="nopv" aria-pressed="${ownFilter === 'nopv'}">ยังไม่ระบุจังหวัด ${noPv.length}</button><button class="chip" data-ownf="mism" aria-pressed="${ownFilter === 'mism'}">จังหวัดไม่ตรงกับพื้นที่รายงาน ${mism.length}</button><button class="chip" data-ownf="dup" aria-pressed="${ownFilter === 'dup'}">เจ้าของอาจซ้ำ ${ownDupScan().groups.length} กลุ่ม</button></div>
     <p class="note">รหัสพื้นที่: 1 ราชบุรี · 2 นครปฐม · 3 กาญจนบุรี · 4 เพชรบุรี · 5 อื่นๆ — ใบ OPD และแต่งกีบที่บันทึกไปแล้วยังใช้รหัสเดิมของใบนั้น</p></div>
   <div class="row"><input type="search" id="q_own" placeholder="ค้นชื่อ หรือเบอร์โทร" inputmode="search" value="${esc(ownQ)}" style="max-width:320px"><span class="note">${ownFilter ? 'รายการที่ต้องตรวจ' : ownQ ? 'ผลการค้น' : 'เพิ่มล่าสุด 60 ราย'}</span></div>
-  <div class="tbl-wrap"><table><thead><tr><th class="l">ชื่อ - นามสกุล</th><th class="l">ที่อยู่</th><th class="l">จังหวัด</th><th class="l">พื้นที่รายงาน</th><th class="l">เบอร์โทร</th><th class="l">ประเภทโค</th><th class="l">ชนิดสัตว์</th><th class="l">วันที่เพิ่ม</th></tr></thead><tbody>
-  ${list.map(o => `<tr class="click" data-own="${esc(o.n)}"><td class="l">${esc(o.n)}</td><td class="l wrap">${esc(ownerAddr(o))}</td><td class="l">${o.pv ? esc(o.pv) : '<span class="pill warn">ไม่ระบุ</span>'}</td><td class="l">${esc(C.PROV[o.p] || '')}${o.pv && C.GROUP_OF(o.pv) !== o.p ? ' <span class="pill warn">ไม่ตรง</span>' : ''}</td><td class="l">${esc(o.t)}</td><td class="l">${esc(C.CATTLE[o.k] || '')}</td><td class="l">${C.ownerSpecies(o).map(k => esc(C.SPECIES[k])).join(', ')}</td><td class="l">${dTh(o.d)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">ไม่พบ</td></tr>'}</tbody></table></div>`;
+  ${ownFilter === 'dup' ? ownDupView() : `<div class="tbl-wrap"><table><thead><tr><th class="l">ชื่อ - นามสกุล</th><th class="l">ที่อยู่</th><th class="l">จังหวัด</th><th class="l">พื้นที่รายงาน</th><th class="l">เบอร์โทร</th><th class="l">ประเภทโค</th><th class="l">ชนิดสัตว์</th><th class="l">วันที่เพิ่ม</th></tr></thead><tbody>
+  ${list.map(o => `<tr class="click" data-own="${esc(o.n)}"><td class="l">${esc(o.n)}${ownDupPill(o)}</td><td class="l wrap">${esc(ownerAddr(o))}</td><td class="l">${o.pv ? esc(o.pv) : '<span class="pill warn">ไม่ระบุ</span>'}</td><td class="l">${esc(C.PROV[o.p] || '')}${o.pv && C.GROUP_OF(o.pv) !== o.p ? ' <span class="pill warn">ไม่ตรง</span>' : ''}</td><td class="l">${esc(o.t)}</td><td class="l">${esc(C.CATTLE[o.k] || '')}</td><td class="l">${C.ownerSpecies(o).map(k => esc(C.SPECIES[k])).join(', ')}</td><td class="l">${dTh(o.d)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">ไม่พบ</td></tr>'}</tbody></table></div>`}`;
 }
 function ownerForm(e) {
   const sp = C.ownerSpecies(e);
   const apList = (C.AMPHOE[e.pv] || []);
   return `<form id="ownForm" class="card"><h3>${e._hoof ? (e._c ? 'แก้ไขเจ้าของงานแต่งกีบ' : 'เพิ่มเจ้าของงานแต่งกีบ') : e._c ? 'แก้ไขข้อมูลเจ้าของ' : 'เพิ่มเจ้าของใหม่'}</h3><div class="grid">
     <div class="fld c6"><label for="o_n">ชื่อ - นามสกุล</label><input type="text" id="o_n" value="${esc(e.n)}" required>${e._hoof && !e._c && treatOwnerOf(e.n) ? '<span class="hint">ชื่อนี้มีในทะเบียนงานรักษา ข้อมูลที่ว่างจะดึงมาให้เมื่อบันทึก</span>' : ''}</div>
-    <div class="fld c3"><label for="o_t">เบอร์โทร</label><input type="text" id="o_t" value="${esc(e.t)}"></div>
+    <div class="fld c3"><label for="o_t">เบอร์โทร</label><input type="text" id="o_t" value="${esc(e.t)}"></div>${!e._hoof && e._c ? ownDupHint(e) : ''}
     ${e._hoof ? `<div class="fld c12"><label for="o_al">ชื่อที่สะกดต่าง (คั่นด้วยจุลภาค) · พิมพ์ชื่อเหล่านี้ในหน้าแต่งกีบ ระบบจะเปลี่ยนเป็นชื่อหลักให้</label><input type="text" id="o_al" value="${esc((e.al || []).join(', '))}"></div>` : ''}
     <div class="fld c3"><label for="o_d">${e._hoof ? 'แต่งกีบครั้งแรก' : 'วันที่เพิ่ม'}</label><input type="date" id="o_d" value="${esc(e.d || todayISO())}"></div>
     <div class="fld c4"><label for="o_a">บ้านเลขที่ หมู่ ถนน</label><input type="text" id="o_a" value="${esc(e.a)}" placeholder="เช่น 22/4 ม.4"></div>
