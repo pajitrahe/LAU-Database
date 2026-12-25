@@ -161,6 +161,9 @@ td .z{color:var(--muted)}
 .dlg-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:25;display:flex;align-items:center;justify-content:center;padding:16px}
 .dlg{background:var(--surface);border-radius:12px;max-width:560px;width:100%;padding:18px;display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto}
 .dlg h3{margin:0;font-family:var(--f-display)}
+.dxlinks{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.dxlink{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);background:var(--surface);color:var(--accent);border-radius:999px;padding:1px 8px 1px 6px;font-size:12px;cursor:pointer;font-family:var(--f-mono)}.dxlink:hover{border-color:var(--accent);background:var(--accent-soft)}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}.sg{margin:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden;cursor:pointer}.sg:hover{border-color:var(--accent)}.sg-img{aspect-ratio:3/4;background:var(--sunk);display:flex;align-items:center;justify-content:center;color:var(--muted)}.sg-img img{width:100%;height:100%;object-fit:cover;object-position:top}.sg figcaption{padding:6px 9px;font-size:13px;line-height:1.35}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.pg{position:relative;border:2px solid var(--line);border-radius:8px;padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:4px;opacity:.6}.pg.on{border-color:var(--accent);opacity:1}.pg input{position:absolute;top:8px;left:8px}.pg-img{aspect-ratio:3/4;background:var(--sunk);display:flex;align-items:center;justify-content:center;border-radius:4px;overflow:hidden}.pg-img img{width:100%;height:100%;object-fit:cover;object-position:top}.pg small{font-size:11.5px;color:var(--muted);word-break:break-all}
 .ocr-img{max-height:420px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:var(--sunk);width:100%}
 .mono{font-family:var(--f-mono)}
 .muted{color:var(--muted)}
@@ -988,7 +991,7 @@ const CORE = (() => {
     { const sys = {}, un = {}; let cases = 0, multi = 0, diag = 0, matched = 0, blank = 0, other = 0; const disOpd = new Set();
       opd.forEach((r, ri) => { const L = dxList(r); if (!L.length) { blank++; return; } cases++; if (L.length > 1) multi++; const a = vetAnimalsM(r); const seenSys = new Set();
         L.forEach(t => { diag++; const d = dxFind(t, D.dxAlias);
-          if (!d) { un[t] = un[t] || { name: t, count: 0, animals: 0 }; un[t].count++; un[t].animals += a; return; }
+          if (!d) { un[t] = un[t] || { name: t, count: 0, animals: 0, refs: [] }; un[t].count++; un[t].animals += a; un[t].refs.push(r); return; }
           matched++; if (d[3] === 'อื่นๆ') other++; else disOpd.add(ri);
           const o = sys[d[3]] || (sys[d[3]] = { sys: d[3], diag: 0, cases: 0, animals: 0, dx: {} }); o.diag++;
           if (!seenSys.has(d[3])) { seenSys.add(d[3]); o.cases++; o.animals += a; }
@@ -2200,18 +2203,27 @@ var XT_FILL = {
 /* ======================= รูปสแกนใบ OPD: เก็บเป็นไฟล์ในโฟลเดอร์บนเครื่อง แบ่งโฟลเดอร์ปี/เดือนอัตโนมัติ ======================= */
 // บันทึกลงโฟลเดอร์ได้เฉพาะ Chrome/Edge ที่เปิดแอปเต็มหน้าต่าง (แอปในเครื่อง) · ที่อื่นดาวน์โหลดไฟล์ที่ตั้งชื่อแล้วแทน
 var SCAN_OK = (() => { try { return typeof window.showDirectoryPicker === 'function' && window.self === window.top; } catch (e) { return false; } })();
-var SCAN = { root: null, name: '', inited: false, busy: false };
+var SCAN = { root: null, name: '', inbox: null, inName: '', inited: false, busy: false };
 function scanIdb() { return new Promise((res, rej) => { const q = indexedDB.open('lau-scan', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
 async function scanKv(k, v) { const db = await scanIdb(); return new Promise((res, rej) => { const tx = db.transaction('kv', v === undefined ? 'readonly' : 'readwrite'); const st = tx.objectStore('kv'); const q = v === undefined ? st.get(k) : st.put(v, k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
-async function scanInit() { if (SCAN.inited || !SCAN_OK) return; SCAN.inited = true; try { SCAN.root = (await scanKv('root')) || null; SCAN.name = SCAN.root ? SCAN.root.name : ''; } catch (e) {} scheduleRender(); }
+async function scanInit() { if (SCAN.inited || !SCAN_OK) return; SCAN.inited = true; try { SCAN.root = (await scanKv('root')) || null; SCAN.name = SCAN.root ? SCAN.root.name : ''; SCAN.inbox = (await scanKv('inbox')) || null; SCAN.inName = SCAN.inbox ? SCAN.inbox.name : ''; } catch (e) {} scheduleRender(); }
 async function scanPerm(ask) { if (!SCAN.root) return false; const o = { mode: 'readwrite' }; try { if ((await SCAN.root.queryPermission(o)) === 'granted') return true; if (!ask) return false; return (await SCAN.root.requestPermission(o)) === 'granted'; } catch (e) { return false; } }
 async function scanPick() { try { const h = await window.showDirectoryPicker({ id: 'lau-scan', mode: 'readwrite' }); SCAN.root = h; SCAN.name = h.name; await scanKv('root', h); toast('เลือกโฟลเดอร์ "' + h.name + '" สำหรับเก็บรูปสแกนแล้ว'); render(); } catch (e) { if (e.name !== 'AbortError') toast('เลือกโฟลเดอร์ไม่สำเร็จ: ' + e.message); } }
 const scanMonthName = iso => mLabel(iso.slice(0, 7)).split(' ')[0];
 // ชื่อไฟล์: เลขโอพีดี_วันที่ พ.ศ. (เลข OPD เปลี่ยน / เป็น -) · หน้าที่ 2 ขึ้นไปเติม _2, _3
-function scanBase(r) { const o = s(r.O).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '') || 'ไม่มีเลข'; const [y, m, d] = (r.D || S.month + '-01').split('-'); return `${o}_${+y + 543}-${m}-${d}`; }
-function scanDir(r) { const iso = r.D || S.month + '-01'; const [y, m] = iso.split('-'); return [String(+y + 543), `${m} ${scanMonthName(iso)}`]; }
-const scanPage = f => { const m = /_(\d+)\.[a-z]+$/i.exec(f); return m && /_\d{4}-\d{2}-\d{2}_(\d+)\./.test(f) ? +m[1] : 1; };
-const scanName = (r, page, ext) => scanBase(r) + (page > 1 ? '_' + page : '') + '.' + ext;
+// งานแต่งกีบ: โฟลเดอร์ แต่งกีบ/ปี/เดือน · ชื่อไฟล์ ปี-เดือน-วัน-ชื่อเจ้าของ/ฟาร์ม-เลขหน้า เช่น 2569-08-03-วิโรจน์ ทรัพย์รดาเตชิก-1.jpg
+var SCAN_HOOF = 'แต่งกีบ';
+const scanKind = () => S.view === 'hoof' ? 'hoof' : 'opd';
+function scanRec(k) { k = k || scanKind(); if (k === 'hoof') return S.hoofEdit || (S.hoofEdit = { C: S.month === todayISO().slice(0, 7) ? todayISO() : S.month + '-01', F: 1, G: 1, O: 1, S: 1 }); return draft(); }
+const scanDate = (r, k) => (k === 'hoof' ? r.C : r.D) || S.month + '-01';
+const scanReady = (r, k) => k === 'hoof' ? !!(s(r.B) && r.C) : !!(s(r.O) && r.D);
+const scanNeed = k => k === 'hoof' ? 'กรอกวันที่และชื่อเจ้าของ/ฟาร์มก่อน' : 'กรอกเลข OPD และวันที่ก่อน';
+const scanLabel = (r, k) => k === 'hoof' ? 'รายการแต่งกีบ ' + s(r.B) : 'ใบ OPD ' + s(r.O);
+const scanSafe = t => s(t).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+function scanBase(r, k) { const [y, m, d] = scanDate(r, k).split('-'); if (k === 'hoof') return `${+y + 543}-${m}-${d}-${scanSafe(r.B) || 'ไม่มีชื่อ'}`; const o = s(r.O).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '') || 'ไม่มีเลข'; return `${o}_${+y + 543}-${m}-${d}`; }
+function scanDir(r, k) { const iso = scanDate(r, k); const [y, m] = iso.split('-'); const p = [String(+y + 543), `${m} ${scanMonthName(iso)}`]; return k === 'hoof' ? [SCAN_HOOF, ...p] : p; }
+const scanPage = f => { let m = /^\d{4}-\d{2}-\d{2}-.*-(\d+)\.[a-z]+$/i.exec(f); if (m) return +m[1]; m = /_(\d+)\.[a-z]+$/i.exec(f); return m && /_\d{4}-\d{2}-\d{2}_(\d+)\./.test(f) ? +m[1] : 1; };
+const scanName = (r, page, ext, k) => k === 'hoof' ? `${scanBase(r, k)}-${page}.${ext}` : scanBase(r) + (page > 1 ? '_' + page : '') + '.' + ext;
 async function scanDirHandle(parts, create) { let h = SCAN.root; for (const p of parts) h = await h.getDirectoryHandle(p, { create }); return h; }
 async function scanShrink(file) {
   if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) return { blob: file, ext: 'pdf' };
@@ -2227,22 +2239,22 @@ async function scanDownload(name, blob) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
 async function scanAttach(files) {
-  const r = draft(); if (!s(r.O) || !r.D) { toast('กรอกเลข OPD และวันที่ก่อนแนบรูป'); return; }
-  if (SCAN.busy) return; SCAN.busy = true; toast('กำลังย่อและบันทึกรูป…', 8000);
-  const list = (r.scans || []).slice(); const dir = scanDir(r); let saved = 0, down = 0;
+  const k = scanKind(); const r = scanRec(k); if (!scanReady(r, k)) { toast(scanNeed(k) + 'แนบรูป'); return false; }
+  if (SCAN.busy) return false; SCAN.busy = true; toast('กำลังย่อและบันทึกรูป…', 8000);
+  const list = (r.scans || []).slice(); const dir = scanDir(r, k); let saved = 0, down = 0, ok = false;
   try {
     const live = SCAN_OK && SCAN.root && await scanPerm(true);
     for (const f of files) {
       const { blob, ext } = await scanShrink(f); const used = new Set(list.map(x => scanPage(x.f))); let pg = 1; while (used.has(pg)) pg++;
-      const name = scanName(r, pg, ext); const rec = { f: name, p: dir.join('/'), kb: Math.round(blob.size / 1024) };
+      const name = scanName(r, pg, ext, k); const rec = { f: name, p: dir.join('/'), kb: Math.round(blob.size / 1024) };
       if (live) { const dh = await scanDirHandle(dir, true); const fh = await dh.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(blob); await w.close(); saved++; }
       else { await scanDownload(name, blob); rec.dl = 1; down++; }
-      list.push(rec); if (ocrAvailable()) setTimeout(() => ocrCheck(rec, blob, { O: r.O, D: r.D }), 0);
+      list.push(rec); if (k === 'opd' && ocrAvailable()) setTimeout(() => ocrCheck(rec, blob, { O: r.O, D: r.D }), 0);
     }
     r.scans = list.sort((a, b) => scanPage(a.f) - scanPage(b.f));
-    toast(saved ? `บันทึกรูป ${saved} หน้าในโฟลเดอร์ ${SCAN.name}/${dir.join('/')} แล้ว · กดบันทึกใบ OPD เพื่อเก็บรายการรูป` : `ดาวน์โหลดไฟล์ ${down} หน้าแล้ว ให้ย้ายไปไว้ในโฟลเดอร์ ${dir.join('/')} · กดบันทึกใบ OPD เพื่อเก็บรายการรูป`, 6000);
+    ok = true; toast(saved ? `บันทึกรูป ${saved} หน้าในโฟลเดอร์ ${SCAN.name}/${dir.join('/')} แล้ว · ${k === 'hoof' ? 'กดบันทึกรายการแต่งกีบ' : 'กดบันทึกใบ OPD'}เพื่อเก็บรายการรูป` : `ดาวน์โหลดไฟล์ ${down} หน้าแล้ว ให้ย้ายไปไว้ในโฟลเดอร์ ${dir.join('/')} · ${k === 'hoof' ? 'กดบันทึกรายการแต่งกีบ' : 'กดบันทึกใบ OPD'}เพื่อเก็บรายการรูป`, 6000);
   } catch (e) { console.error(e); toast('แนบรูปไม่สำเร็จ: ' + e.message, 5000); r.scans = list; }
-  SCAN.busy = false; render();
+  SCAN.busy = false; render(); return ok;
 }
 async function scanFileOf(x) { const dh = await scanDirHandle(x.p.split('/'), false); return (await dh.getFileHandle(x.f)).getFile(); }
 async function scanView(x) {
@@ -2250,15 +2262,15 @@ async function scanView(x) {
   try { const f = await scanFileOf(x); const u = URL.createObjectURL(f); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); } catch (e) { toast('ไม่พบไฟล์ ' + x.p + '/' + x.f + ' ในโฟลเดอร์ ' + SCAN.name, 6000); }
 }
 async function scanRemove(i) {
-  const r = draft(); const x = (r.scans || [])[i]; if (!x) return;
+  const r = scanRec(); const x = (r.scans || [])[i]; if (!x) return;
   if (!confirmOnce('scandel' + i, 'กดลบอีกครั้งเพื่อลบรูปหน้า ' + scanPage(x.f))) return;
   if (SCAN_OK && SCAN.root && !x.dl && await scanPerm(true)) { try { const dh = await scanDirHandle(x.p.split('/'), false); await dh.removeEntry(x.f); } catch (e) {} }
   r.scans = r.scans.filter((_, j) => j !== i); render(); toast('ลบรูปแล้ว · กดบันทึกใบ OPD เพื่อยืนยัน');
 }
 // ก่อนบันทึกใบ OPD: ถ้าเลข OPD หรือวันที่เปลี่ยน เปลี่ยนชื่อไฟล์และย้ายโฟลเดอร์ตาม
-async function scanSync(doc) {
+async function scanSync(doc, k) {
   const list = doc.scans || []; if (!list.length) return;
-  const dir = scanDir(doc).join('/'); const want = list.map(x => ({ x, f: scanName(doc, scanPage(x.f), (x.f.split('.').pop() || 'jpg').toLowerCase()), p: dir }));
+  const dir = scanDir(doc, k).join('/'); const want = list.map(x => ({ x, f: scanName(doc, scanPage(x.f), (x.f.split('.').pop() || 'jpg').toLowerCase(), k), p: dir }));
   const moves = want.filter(w => w.f !== w.x.f || w.p !== w.x.p); if (!moves.length) return;
   const live = SCAN_OK && SCAN.root && await scanPerm(true); let moved = 0, manual = [];
   for (const w of moves) {
@@ -2272,19 +2284,86 @@ async function scanSync(doc) {
   if (moved) toast(`เปลี่ยนชื่อและย้ายรูปสแกน ${moved} ไฟล์ตามเลข OPD/วันที่ใหม่แล้ว`, 5000);
   if (manual.length) setTimeout(() => toast('ย้ายไฟล์เองไม่ได้ ให้เปลี่ยนชื่อไฟล์ด้วยตัวเอง: ' + manual.join(' · '), 9000), moved ? 5200 : 0);
 }
-function scanCard(r) {
-  if (SCAN_OK && !SCAN.inited) setTimeout(scanInit, 0);
-  const list = r.scans || []; const ready = s(r.O) && r.D;
+/* ---- สแกนจากหน้าแอป: ปุ่มสแกนเปิดลิงก์ lauscan: ให้ตัวเชื่อม LAU Scan สั่ง NAPS2 สแกนลงโฟลเดอร์ LAU-Scan-Inbox แล้วแอปแนบรูปเข้าใบ OPD เอง ---- */
+var PULL = { items: [], urls: [] };
+async function scanInPerm(ask) { if (!SCAN.inbox) return false; const o = { mode: 'readwrite' }; try { if ((await SCAN.inbox.queryPermission(o)) === 'granted') return true; if (!ask) return false; return (await SCAN.inbox.requestPermission(o)) === 'granted'; } catch (e) { return false; } }
+async function scanPickIn() { try { const h = await window.showDirectoryPicker({ id: 'lau-scan-in', mode: 'readwrite' }); SCAN.inbox = h; SCAN.inName = h.name; await scanKv('inbox', h); toast('ตั้งโฟลเดอร์เครื่องสแกน "' + h.name + '" แล้ว'); render(); return true; } catch (e) { if (e.name !== 'AbortError') toast('เลือกโฟลเดอร์ไม่สำเร็จ: ' + e.message); return false; } }
+const pullTime = t => { const d = new Date(t); return `${dTh(d.toISOString().slice(0, 10))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} น.`; };
+function pullFree() { PULL.urls.forEach(u => URL.revokeObjectURL(u)); PULL.urls = []; }
+async function scanPull() {
+  const k = scanKind(); const r = scanRec(k); if (!scanReady(r, k)) { toast(scanNeed(k) + 'ดึงรูป'); return; }
+  if (!SCAN.root) { toast('เลือกโฟลเดอร์เก็บรูปก่อน'); await scanPick(); if (!SCAN.root) return; }
+  if (!SCAN.inbox) { toast('เลือกโฟลเดอร์ LAU-Scan-Inbox ที่ตัวเชื่อม LAU Scan สร้างไว้ใน C:\\Users\\(ชื่อผู้ใช้) (ตั้งครั้งเดียว)', 7000); if (!(await scanPickIn())) return; }
+  if (!(await scanInPerm(true))) { toast('ไม่ได้รับอนุญาตให้เปิดโฟลเดอร์เครื่องสแกน'); return; }
+  await scanPerm(true);
+  const items = []; let tif = 0;
+  try { for await (const [name, h] of SCAN.inbox.entries()) { if (h.kind !== 'file') continue; if (/\.tiff?$/i.test(name)) { tif++; continue; } if (!/\.(jpe?g|png|pdf|bmp|webp)$/i.test(name)) continue; const f = await h.getFile(); items.push({ name, f, t: f.lastModified }); } }
+  catch (e) { toast('อ่านโฟลเดอร์เครื่องสแกนไม่สำเร็จ: ' + e.message, 5000); return; }
+  if (!items.length) { toast(tif ? `พบไฟล์ TIFF ${tif} ไฟล์ แอปรับเฉพาะ JPG หรือ PDF` : `ไม่มีไฟล์ค้างในโฟลเดอร์ ${SCAN.inName}`, 6000); return; }
+  items.sort((a, b) => a.t - b.t); const newest = items[items.length - 1].t;
+  pullFree(); items.forEach(x => { x.on = newest - x.t <= 15 * 60 * 1000; x.pdf = /\.pdf$/i.test(x.name); if (!x.pdf) { x.u = URL.createObjectURL(x.f); PULL.urls.push(x.u); } });
+  PULL.items = items; pullDlg();
+}
+function pullDlg() {
+  const r = scanRec(); const kk = scanKind(); const it = PULL.items; const k = it.filter(x => x.on).length;
+  dlg(`<h3>ดึงรูปจากเครื่องสแกน</h3>
+    <p class="note">โฟลเดอร์ <b>${esc(SCAN.inName)}</b> มี ${it.length} ไฟล์ · ติ๊กเลือกหน้าของ<b>${esc(scanLabel(r, kk))}</b> (ระบบเลือกไฟล์ที่สแกนภายใน 15 นาทีล่าสุดไว้ให้) · เรียงหน้าตามเวลาที่สแกน</p>
+    <div class="pgrid">${it.map((x, i) => `<label class="pg ${x.on ? 'on' : ''}"><input type="checkbox" data-pull="${i}" ${x.on ? 'checked' : ''}><div class="pg-img">${x.u ? `<img src="${x.u}" alt="">` : '<span>PDF</span>'}</div><small>${esc(x.name)}<br>${pullTime(x.t)}</small></label>`).join('')}</div>
+    <label class="row"><input type="checkbox" id="pullDel" checked> ลบไฟล์ออกจากโฟลเดอร์เครื่องสแกนหลังแนบแล้ว</label>
+    <div class="row end"><button type="button" class="btn plain" data-act="dlgclose">ยกเลิก</button><button type="button" class="btn" data-act="pullok" ${k ? '' : 'disabled'}>แนบ ${k} หน้าเข้า${esc(scanLabel(r, kk))}</button></div>`);
+  const d = $('#dlg .dlg'); if (d) d.style.maxWidth = '820px';
+}
+async function pullOk() {
+  const pick = PULL.items.filter(x => x.on); if (!pick.length) return; const del = $('#pullDel') ? $('#pullDel').checked : true;
+  dlgClose(); const ok = await scanAttach(pick.map(x => x.f));
+  if (ok && del) { let n = 0; for (const x of pick) { try { await SCAN.inbox.removeEntry(x.name); n++; } catch (e) {} } if (n < pick.length) setTimeout(() => toast(`ลบไฟล์ในโฟลเดอร์เครื่องสแกนได้ ${n}/${pick.length} ไฟล์`, 5000), 6200); }
+  pullFree(); PULL.items = [];
+}
+document.addEventListener('change', e => { const c = e.target.closest('[data-pull]'); if (!c) return; const x = PULL.items[+c.dataset.pull]; if (!x) return; x.on = c.checked; c.closest('.pg').classList.toggle('on', x.on); const k = PULL.items.filter(y => y.on).length; const b = $('[data-act="pullok"]'); if (b) { b.disabled = !k; b.textContent = `แนบ ${k} หน้าเข้า${scanLabel(scanRec(), scanKind())}`; } });
+var SGO = { run: false };
+const scanWait = ms => new Promise(res => setTimeout(res, ms));
+async function scanGo() {
+  const k = scanKind(); const r = scanRec(k); if (!scanReady(r, k)) { toast(scanNeed(k) + 'สแกน'); return; }
+  if (SGO.run || SCAN.busy) return;
+  if (!SCAN.root) { toast('เลือกโฟลเดอร์เก็บรูปก่อน'); await scanPick(); if (!SCAN.root) return; }
+  if (!SCAN.inbox) { toast('เลือกโฟลเดอร์ LAU-Scan-Inbox ที่ตัวเชื่อม LAU Scan สร้างไว้ใน C:\\Users\\(ชื่อผู้ใช้) (ตั้งครั้งเดียว)', 7000); if (!(await scanPickIn())) return; }
+  if (!(await scanInPerm(true))) { toast('ไม่ได้รับอนุญาตให้เปิดโฟลเดอร์เครื่องสแกน'); return; }
+  await scanPerm(true);
+  const before = new Set(); try { for await (const [nm] of SCAN.inbox.entries()) before.add(nm); } catch (e) {}
+  const tok = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); const mark = '_lau_done_' + tok + '.txt';
+  const a = document.createElement('a'); a.href = 'lauscan:scan?t=' + tok; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove();
+  SGO.run = true; render(); toast('กำลังสแกน… ครั้งแรกเบราว์เซอร์จะถาม ให้กด "เปิด" และติ๊กอนุญาตเสมอ', 9000);
+  const t0 = Date.now(); let done = null;
+  while (SGO.run && Date.now() - t0 < 180000) {
+    await scanWait(1000);
+    try { const fh = await SCAN.inbox.getFileHandle(mark); done = (await (await fh.getFile()).text()).trim() || '0'; try { await SCAN.inbox.removeEntry(mark); } catch (e) {} break; } catch (e) {}
+  }
+  const stopped = !SGO.run; SGO.run = false;
+  const items = []; try { for await (const [nm, h] of SCAN.inbox.entries()) { if (h.kind !== 'file' || before.has(nm) || !/\.(jpe?g|png|pdf|bmp)$/i.test(nm)) continue; const f = await h.getFile(); items.push({ name: nm, f, t: f.lastModified }); } } catch (e) {}
+  if (!items.length) {
+    render(); if (stopped) return;
+    toast(done === null ? 'ไม่มีรูปจากเครื่องสแกนภายใน 3 นาที · ตรวจว่าลงตัวเชื่อม LAU Scan แล้ว เครื่องสแกนเปิดอยู่ และกด "เปิด" ในหน้าต่างที่เบราว์เซอร์ถาม'
+      : done === 'noexe' ? 'ไม่พบโปรแกรม NAPS2 ในเครื่อง ให้ติดตั้ง NAPS2 ก่อน'
+      : `สแกนไม่สำเร็จ (รหัส ${done}) · ตรวจว่ามีกระดาษในเครื่องสแกน และตั้งโปรไฟล์ชื่อ LAU ใน NAPS2 แล้ว`, 9000); return;
+  }
+  items.sort((x, y) => x.t - y.t || x.name.localeCompare(y.name, undefined, { numeric: true }));
+  const ok = await scanAttach(items.map(x => x.f));
+  if (ok) for (const x of items) { try { await SCAN.inbox.removeEntry(x.name); } catch (e) {} }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-act="pullok"],[data-act="scanpull"],[data-act="scanpickin"],[data-act="scango"],[data-act="scanstop"]'); if (!b) return; e.preventDefault(); const a = b.dataset.act; if (a === 'pullok') pullOk(); else if (a === 'scanpull') scanPull(); else if (a === 'scango') scanGo(); else if (a === 'scanstop') { SGO.run = false; render(); toast('หยุดรอรูปจากเครื่องสแกนแล้ว'); } else scanPickIn(); });
+function scanCard(r, k) {
+  if (SCAN_OK && !SCAN.inited) setTimeout(scanInit, 0); k = k || 'opd';
+  const list = r.scans || []; const ready = scanReady(r, k);
   const where = SCAN_OK ? (SCAN.root ? `เก็บในโฟลเดอร์ <b>${esc(SCAN.name)}</b> <button type="button" class="btn sm ghost" data-act="scanpick">เปลี่ยนโฟลเดอร์</button>` : `<button type="button" class="btn sm" data-act="scanpick">เลือกโฟลเดอร์เก็บรูป</button> <span class="note">เลือกครั้งแรกครั้งเดียว</span>`)
     : '<span class="note">หน้านี้บันทึกลงโฟลเดอร์เองไม่ได้ ระบบจะดาวน์โหลดไฟล์ที่ตั้งชื่อแล้วให้ · ใช้แอปบนคอมพิวเตอร์ (Chrome หรือ Edge) เพื่อบันทึกลงโฟลเดอร์และแบ่งโฟลเดอร์รายเดือนให้อัตโนมัติ</span>';
-  return `<div class="card c12"><h3>รูปสแกนใบ OPD ${list.length ? `<span class="pill good">${list.length} หน้า</span>` : ''}</h3>
-    <div class="row">${where}</div>
-    <div class="row"><button type="button" class="btn plain" data-act="scanadd" ${ready ? '' : 'disabled title="กรอกเลข OPD และวันที่ก่อน"'}>แนบรูป/ไฟล์สแกน</button><input type="file" id="scanFile" accept="image/*,application/pdf" multiple hidden>
-      <button type="button" class="btn ghost" data-act="scancam" ${ready ? '' : 'disabled'}>ถ่ายรูป</button><input type="file" id="scanCam" accept="image/*" capture="environment" hidden>
-      <span class="note">${ready ? `ชื่อไฟล์ ${esc(scanName(r, 1, 'jpg'))} · โฟลเดอร์ ${esc(scanDir(r).join(' / '))}` : 'กรอกเลข OPD และวันที่ก่อนแนบรูป'}</span></div>
-    ${list.length ? `<div class="tbl-wrap"><table><tbody>${list.map((x, i) => `<tr><td>หน้า ${scanPage(x.f)}</td><td class="l mono">${esc(x.f)}</td><td class="l muted">${esc(x.p)}</td><td>${x.kb ? fmt(x.kb) + ' KB' : ''}${x.dl ? ' <span class="pill warn" title="ดาวน์โหลดไว้ ต้องย้ายไฟล์ไปไว้ในโฟลเดอร์เอง">ดาวน์โหลด</span>' : ''}</td><td class="l">${ocrPill(x, r)}</td><td><button type="button" class="btn sm plain" data-scanview="${i}">ดู</button> <button type="button" class="btn sm ghost" data-scandel="${i}">ลบ</button></td></tr>`).join('')}</tbody></table></div>` : ''}
-    ${window.LAM_LOCAL && list.length ? `<div class="row"><button type="button" class="btn sm ghost" data-act="scanrecheck">ตรวจเลขในภาพอีกครั้ง</button></div>` : ''}
-    <p class="note">${window.LAM_LOCAL ? 'แนบรูปแล้วระบบอ่านเลข OPD ในภาพเทียบกับที่บันทึกให้ (อ่านลายมือได้ไม่แม่นทุกครั้ง ถ้าขึ้นเตือนให้เปิดรูปดูด้วยตา) · ' : ''}ระบบย่อรูปให้ราว 200–400 KB ต่อหน้า (ไฟล์ PDF เก็บตามเดิม) · ถ้าแก้เลข OPD หรือวันที่ภายหลัง ระบบเปลี่ยนชื่อไฟล์และย้ายโฟลเดอร์ให้ตอนกดบันทึก</p></div>`;
+  const inRow = SCAN_OK ? `<div class="row">${SCAN.inbox ? `โฟลเดอร์เครื่องสแกน <b>${esc(SCAN.inName)}</b> <button type="button" class="btn sm ghost" data-act="scanpickin">เปลี่ยน</button>` : `<button type="button" class="btn sm ghost" data-act="scanpickin">ตั้งโฟลเดอร์เครื่องสแกน</button> <span class="note">เลือกโฟลเดอร์ LAU-Scan-Inbox ใน C:\\Users\\(ชื่อผู้ใช้)</span>`}</div>` : '';
+  return `<div class="card c12"><h3>${k === 'hoof' ? 'รูปสแกนใบแต่งกีบ' : 'รูปสแกนใบ OPD'} ${list.length ? `<span class="pill good">${list.length} หน้า</span>` : ''}</h3>
+    <div class="row">${where}</div>${inRow}
+    <div class="row">${SCAN_OK ? (SGO.run ? `<button type="button" class="btn" disabled>กำลังสแกน…</button><button type="button" class="btn sm ghost" data-act="scanstop">หยุดรอ</button>` : `<button type="button" class="btn" data-act="scango" ${ready ? '' : `disabled title="${scanNeed(k)}"`}>สแกน</button>`) : ''}<button type="button" class="btn plain" data-act="scanadd" ${ready ? '' : `disabled title="${scanNeed(k)}"`}>แนบไฟล์</button><input type="file" id="scanFile" accept="image/*,application/pdf" multiple hidden>${SCAN_OK && SCAN.inbox && !SGO.run ? `<button type="button" class="btn sm ghost" data-act="scanpull" ${ready ? '' : 'disabled'} title="ใช้เมื่อสแกนแล้วรูปไม่เข้าเอง">ดึงไฟล์ค้างในโฟลเดอร์สแกน</button>` : ''}
+      <span class="note">${ready ? `ชื่อไฟล์ ${esc(scanName(r, 1, 'jpg', k))} · โฟลเดอร์ ${esc(scanDir(r, k).join(' / '))}` : scanNeed(k) + 'แนบรูป'}</span></div>
+    ${list.length ? `<div class="tbl-wrap"><table><tbody>${list.map((x, i) => `<tr><td>หน้า ${scanPage(x.f)}</td><td class="l mono">${esc(x.f)}</td><td class="l muted">${esc(x.p)}</td><td>${x.kb ? fmt(x.kb) + ' KB' : ''}${x.dl ? ' <span class="pill warn" title="ดาวน์โหลดไว้ ต้องย้ายไฟล์ไปไว้ในโฟลเดอร์เอง">ดาวน์โหลด</span>' : ''}</td><td class="l">${k === 'opd' ? ocrPill(x, r) : ''}</td><td><button type="button" class="btn sm plain" data-scanview="${i}">ดู</button> <button type="button" class="btn sm ghost" data-scandel="${i}">ลบ</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${window.LAM_LOCAL && k === 'opd' && list.length ? `<div class="row"><button type="button" class="btn sm ghost" data-act="scanrecheck">ตรวจเลขในภาพอีกครั้ง</button></div>` : ''}
+    <p class="note">${window.LAM_LOCAL && k === 'opd' ? 'แนบรูปแล้วระบบอ่านเลข OPD ในภาพเทียบกับที่บันทึกให้ (อ่านลายมือได้ไม่แม่นทุกครั้ง ถ้าขึ้นเตือนให้เปิดรูปดูด้วยตา) · ' : ''}ระบบย่อรูปให้ราว 200–400 KB ต่อหน้า (ไฟล์ PDF เก็บตามเดิม) · ถ้าแก้เลข OPD หรือวันที่ภายหลัง ระบบเปลี่ยนชื่อไฟล์และย้ายโฟลเดอร์ให้ตอนกดบันทึก</p></div>`;
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act="scanpick"],[data-act="scanadd"],[data-act="scancam"]');
@@ -2293,7 +2372,7 @@ document.addEventListener('click', async e => {
     if (SCAN_OK && !SCAN.root) { toast('เลือกโฟลเดอร์เก็บรูปก่อน'); scanPick(); return; }
     if (SCAN_OK) await scanPerm(true);
     const inp = $(a === 'scancam' ? '#scanCam' : '#scanFile'); if (inp) inp.click(); return; }
-  const v = e.target.closest('[data-scanview]'); if (v) { e.preventDefault(); const x = (draft().scans || [])[+v.dataset.scanview]; if (x) scanView(x); return; }
+  const v = e.target.closest('[data-scanview]'); if (v) { e.preventDefault(); const x = (scanRec().scans || [])[+v.dataset.scanview]; if (x) scanView(x); return; }
   const d = e.target.closest('[data-scandel]'); if (d) { e.preventDefault(); scanRemove(+d.dataset.scandel); return; }
   const hv = e.target.closest('[data-hscan]'); if (hv) { e.preventDefault(); e.stopPropagation(); const [id, i] = hv.dataset.hscan.split(':'); const r = (HIST.opd || []).find(x => x._id === id); const x = r && (r.scans || [])[+i]; if (x) scanView(x); return; }
 });
@@ -3044,7 +3123,7 @@ tentativeDx ให้เลือกชื่อที่ใกล้ที่�
 }
 
 /* ======================= OPD LIST ======================= */
-let listQ = '', listVet = '';
+let listQ = '', listVet = '', listTab = 'list';
 function vList() {
   const R = report();
   let rows = S.opd.map((r, i) => ({ r, i }));
@@ -3055,17 +3134,64 @@ function vList() {
   <section class="sec-h"><h2>รายการ OPD ${mLabel(S.month)}</h2><p>${S.opd.length} ใบ · รวม ${fmt(R.opdTotal)} บาท · เงินสด ${fmt(R.opdCash)} · ค้างชำระ ${fmt(R.opdCredit)}</p><span class="sp"></span>${S.opd.length ? `<button class="btn plain" data-act="opdlistdl" title="ดาวน์โหลดรายการที่แสดงอยู่ (ตามคำค้นและสัตวแพทย์ที่เลือก)">ดาวน์โหลด Excel${listQ || listVet ? ` (${fmt(rows.length)} ใบที่กรองไว้)` : ''}</button>` : ''}<button class="btn" data-act="go" data-v="entry">+ ลง OPD</button></section>
   <div class="row"><input type="search" id="q_list" placeholder="ค้นชื่อเจ้าของ สัตว์ โรค เลข OPD" value="${esc(listQ)}" style="max-width:320px">
     <select id="q_vet" style="width:auto"><option value="">สัตวแพทย์ทุกคน</option>${vets().map(v => `<option ${listVet === v.key ? 'selected' : ''}>${esc(v.key)}</option>`).join('')}<option value="-" ${listVet === '-' ? 'selected' : ''}>ไม่ระบุ</option></select>
-    <span class="note">คลิกแถวเพื่อแก้ไข</span></div>
+    <span class="note">${listTab === 'img' ? 'คลิกภาพเพื่อดูขนาดใหญ่' : 'คลิกแถวเพื่อแก้ไข'}</span></div>
+  ${listTabs(rows)}${listTab === 'img' ? galView(rows) : `
   ${scanAuditCard()}
   <div class="tbl-wrap"><table><thead><tr><th>#</th><th class="l">วันที่</th><th class="l">เลข OPD</th><th class="l">เจ้าของ</th><th class="l">สัตว์</th><th class="l">หมอ</th><th class="l">เวลา/งาน</th><th class="l">วินิจฉัย</th><th>รวม</th><th>เงินสด</th><th>ค้าง</th><th>PPP</th><th class="l">ตรวจสอบ</th></tr></thead><tbody>
   ${rows.map(({ r, i }) => { const f = flagOf(r); const p = C.pppRow(r); return `<tr class="click ${f.some(x => x[0] === 'bad') ? 'flag' : ''}" data-edit="${r._id}"><td>${i + 1}</td><td class="l">${dTh(r.D)}</td><td class="l mono">${esc(r.O)}</td><td class="l">${esc(r.B)}</td><td class="l">${esc(r.Q)}${has(r.J) || s(r.BR) ? `<br><small class="muted">${esc([s(r.BR), C.SPECIES[n(r.J)]].filter(Boolean).join(' · '))}</small>` : ''}</td><td class="l">${esc(r.P)}</td><td class="l">${['', 'ใน', 'หยุด', 'นอก'][n(r.H)] || ''}/${['', 'รักษา', 'ผ่าตัด'][n(r.I)] || ''}</td><td class="l wrap" style="min-width:140px">${esc(r.AX)}</td><td>${fz(C.rowTotal(r))}</td><td>${fz(r.AG)}</td><td>${fz(r.AH)}</td><td>${fz(p.total, 1)}</td><td class="l">${f.map(([c, t]) => `<span class="pill ${c}">${t}</span>`).join(' ')}</td></tr>`; }).join('') || `<tr><td colspan="13" class="empty">ยังไม่มีรายการ</td></tr>`}
-  </tbody></table></div>`;
+  </tbody></table></div>`}`;
 }
 document.addEventListener('input', e => {
   if (e.target.id === 'q_list') { listQ = e.target.value; const p = e.target.selectionStart; render(); const el = $('#q_list'); el.focus(); el.setSelectionRange(p, p); }
   if (e.target.id === 'q_own') { ownQ = e.target.value; const p = e.target.selectionStart; render(); const el = $('#q_own'); el.focus(); el.setSelectionRange(p, p); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'q_vet') { listVet = e.target.value; render(); } });
+/* ---- แท็บภาพ OPD ในหน้ารายการ OPD ---- */
+var GAL = { items: [], urls: new Map(), month: '', perm: false };
+function listTabs(rows) { const n = rows.reduce((a, { r }) => a + (r.scans || []).length, 0); return `<div class="subtabs" style="margin:4px 0 10px"><button data-ltab="list" aria-pressed="${listTab !== 'img'}">รายการ</button><button data-ltab="img" aria-pressed="${listTab === 'img'}">ภาพ OPD <span class="k">${fmt(n)}</span></button></div>`; }
+function galView(rows, kind) {
+  kind = kind || 'opd'; GAL.kind = kind;
+  if (SCAN_OK && !SCAN.inited) setTimeout(scanInit, 0);
+  if (GAL.month !== S.month) { GAL.urls.forEach(u => URL.revokeObjectURL(u)); GAL.urls.clear(); GAL.month = S.month; }
+  GAL.items = []; rows.forEach(({ r }) => (r.scans || []).forEach((x, i) => GAL.items.push({ r, x, i })));
+  if (!GAL.items.length) return `<div class="card c12 empty">${kind === 'hoof' ? 'ยังไม่มีรายการแต่งกีบที่แนบรูปในเดือนนี้' : 'ยังไม่มีใบ OPD ที่แนบรูปในเดือนนี้' + (listQ || listVet ? ' (ตามคำค้น/สัตวแพทย์ที่เลือก)' : '')}</div>`;
+  const live = SCAN_OK && SCAN.root;
+  const head = !SCAN_OK ? '<p class="note">เปิดดูภาพได้ในแอปบนคอมพิวเตอร์ (Chrome หรือ Edge) ที่เลือกโฟลเดอร์เก็บรูปไว้ · หน้านี้แสดงชื่อไฟล์</p>'
+    : !SCAN.root ? '<div class="row"><button class="btn sm" data-act="scanpick">เลือกโฟลเดอร์เก็บรูป</button> <span class="note">เลือกโฟลเดอร์เดียวกับที่ใช้เก็บรูปสแกน</span></div>'
+    : `<div class="row" id="galPerm" ${GAL.perm ? 'hidden' : ''}><button class="btn sm" data-act="galperm">เปิดดูภาพจากโฟลเดอร์ ${esc(SCAN.name)}</button></div>`;
+  if (live) setTimeout(galLoad, 0);
+  return `${head}<div class="sgrid">${GAL.items.map(({ r, x, i }, k) => `<figure class="sg" data-gal="${k}"><div class="sg-img" data-gkey="${esc(x.p + '/' + x.f)}">${/\.pdf$/i.test(x.f) ? '<span>PDF</span>' : `<span class="muted">${live ? 'กำลังโหลด…' : 'ภาพ'}</span>`}</div><figcaption>${kind === 'hoof' ? `<b>${esc(r.B)}</b>` : `<b class="mono">${esc(r.O)}</b>`}${(r.scans || []).length > 1 ? ` <span class="muted">หน้า ${scanPage(x.f)}</span>` : ''}<br>${kind === 'hoof' ? dTh(r.C) : dTh(r.D) + ' · ' + esc(r.B)}${x.dl ? ' <span class="pill warn">ดาวน์โหลด</span>' : ''}</figcaption></figure>`).join('')}</div>`;
+}
+async function galLoad() {
+  if (!(await scanPerm(false))) { GAL.perm = false; const p = $('#galPerm'); if (p) p.hidden = false; return; }
+  GAL.perm = true; const p = $('#galPerm'); if (p) p.hidden = true;
+  for (const el of document.querySelectorAll('.sg-img[data-gkey]')) {
+    const key = el.dataset.gkey; if (/\.pdf$/i.test(key) || el.querySelector('img')) continue;
+    let u = GAL.urls.get(key);
+    if (!u) { const k = key.lastIndexOf('/'); try { const f = await scanFileOf({ p: key.slice(0, k), f: key.slice(k + 1) }); u = URL.createObjectURL(f); GAL.urls.set(key, u); } catch (e) { el.innerHTML = '<span class="muted">ไม่พบไฟล์</span>'; continue; } }
+    if (el.isConnected) el.innerHTML = `<img src="${u}" alt="" loading="lazy">`;
+  }
+}
+function galShow(k) {
+  const g = GAL.items[k]; if (!g) return; const { r, x } = g; const key = x.p + '/' + x.f; const u = GAL.urls.get(key);
+  if (!u) { scanView(x); return; }
+  const hf = GAL.kind === 'hoof';
+  dlg(`<h3>${hf ? 'แต่งกีบ · ' + esc(r.B) : 'OPD ' + esc(r.O)} ${(r.scans || []).length > 1 ? `· หน้า ${scanPage(x.f)}` : ''}</h3>
+    <p class="note">${(hf ? [dTh(r.C), fmt(n(r.H)) + ' ตัว', s(r.T) ? 'หมอ' + esc(r.T) : ''] : [dTh(r.D), esc(r.B), esc(r.Q), s(r.P) ? 'หมอ' + esc(r.P) : '']).filter(Boolean).join(' · ')} · <span class="mono">${esc(key)}</span></p>
+    <img class="ocr-img" style="max-height:70vh" src="${u}" alt="ภาพใบ OPD ${esc(r.O)}">
+    <div class="row"><button type="button" class="btn sm plain" data-gnav="${k - 1}" ${k > 0 ? '' : 'disabled'}>‹ ก่อนหน้า</button><button type="button" class="btn sm plain" data-gnav="${k + 1}" ${k < GAL.items.length - 1 ? '' : 'disabled'}>ถัดไป ›</button><span class="sp"></span>
+      <button type="button" class="btn sm ghost" data-gtab="${k}">เปิดในแท็บใหม่</button>${hf ? `<button type="button" class="btn sm" data-ghoof="${esc(r._id)}">เปิดรายการแต่งกีบ</button>` : `<button type="button" class="btn sm" data-gopd="${esc(r._id)}">เปิดใบ OPD</button>`}<button type="button" class="btn sm plain" data-act="dlgclose">ปิด</button></div>`);
+  const d = $('#dlg .dlg'); if (d) d.style.maxWidth = '900px';
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-ltab]'); if (t) { listTab = t.dataset.ltab; render(); return; }
+  if (e.target.closest('[data-act="galperm"]')) { if (await scanPerm(true)) { GAL.perm = true; render(); } return; }
+  const f = e.target.closest('[data-gal]'); if (f) { const k = +f.dataset.gal; const g = GAL.items[k]; if (g && /\.pdf$/i.test(g.x.f)) scanView(g.x); else galShow(k); return; }
+  const nv = e.target.closest('[data-gnav]'); if (nv) { e.preventDefault(); galShow(+nv.dataset.gnav); return; }
+  const gt = e.target.closest('[data-gtab]'); if (gt) { e.preventDefault(); const g = GAL.items[+gt.dataset.gtab]; if (g) scanView(g.x); return; }
+  const gh = e.target.closest('[data-ghoof]'); if (gh) { e.preventDefault(); dlgClose(); const h = S.hoof.find(x => x._id === gh.dataset.ghoof); if (h) { S.hoofEdit = { ...h }; S.hoofSub = 'list'; render(); window.scrollTo(0, 0); } return; }
+  const go2 = e.target.closest('[data-gopd]'); if (go2) { e.preventDefault(); dlgClose(); S.editId = go2.dataset.gopd; S.draft = null; go('entry'); }
+});
 async function opdListDownload() {
   if (typeof XLSX === 'undefined') { toast('โหลดตัวเขียน Excel ไม่สำเร็จ'); return; }
   let rows = S.opd.map((r, i) => ({ r: enrich(r), i }));
@@ -3088,10 +3214,11 @@ async function opdListDownload() {
 document.addEventListener('click', e => { if (e.target.closest('[data-act="opdlistdl"]')) opdListDownload(); });
 
 /* ======================= HOOF ======================= */
-const HSUBS = [['list', 'รายการแต่งกีบ'], ['owners', 'ทะเบียนเจ้าของแต่งกีบ']];
+const HSUBS = [['list', 'รายการแต่งกีบ'], ['img', 'ภาพ OPD แต่งกีบ'], ['owners', 'ทะเบียนเจ้าของแต่งกีบ']];
 function vHoof() {
-  const tabs = `<div class="subtabs">${HSUBS.map(([k, t]) => `<button data-hsub="${k}" aria-pressed="${(S.hoofSub || 'list') === k}">${t}${k === 'owners' ? ` <span class="k">${fmt((S.hoofOwners || []).length)}</span>` : ''}</button>`).join('')}</div>`;
+  const tabs = `<div class="subtabs">${HSUBS.map(([k, t]) => `<button data-hsub="${k}" aria-pressed="${(S.hoofSub || 'list') === k}">${t}${k === 'img' ? ` <span class="k">${fmt(S.hoof.reduce((a, x) => a + (x.scans || []).length, 0))}</span>` : ''}${k === 'owners' ? ` <span class="k">${fmt((S.hoofOwners || []).length)}</span>` : ''}</button>`).join('')}</div>`;
   if (S.hoofSub === 'owners') return tabs + vHoofOwners();
+  if (S.hoofSub === 'img') return tabs + `<section class="sec-h"><h2>ภาพ OPD แต่งกีบ ${mLabel(S.month)}</h2><p>คลิกภาพเพื่อดูขนาดใหญ่</p></section>` + galView(S.hoof.map(r => ({ r })), 'hoof');
   return tabs + vHoofList();
 }
 function vHoofList() {
@@ -3125,6 +3252,7 @@ function vHoofList() {
     </div>
     <div class="row end">${h._id ? '<button type="button" class="btn danger" data-act="delhoof">ลบ</button><span class="sp"></span>' : ''}<button type="button" class="btn plain" data-act="newhoof">ล้าง</button><button type="submit" class="btn">${h._id ? 'บันทึกการแก้ไข' : 'เพิ่มรายการ'}</button></div>
   </form>
+  ${scanCard(h, 'hoof')}
   <datalist id="hownList">${[...new Set([...(S.hoofOwners || []).map(o2 => o2.n), ...S.owners.slice(0, 3000).map(o2 => o2.n)])].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
   <div class="tbl-wrap"><table><thead><tr><th>#</th><th class="l">วันที่</th><th class="l">เจ้าของ</th><th class="l">จังหวัด</th><th class="l">วัน</th><th class="l">ประเภทสัตว์</th><th>ตัว</th><th>เงินรวม</th><th>ระยะทาง</th><th>ค่าแต่งกีบ</th><th>ยา/รองเท้า</th><th>พื้นที่โรคระบาด</th><th>ปรึกษา</th><th class="l">ชำระ</th><th class="l">หมอ</th><th>PPP</th></tr></thead><tbody>
   ${S.hoof.map((x, i) => `<tr class="click" data-hedit="${x._id}"><td>${x.cont ? '↳' : i + 1}</td><td class="l">${dTh(x.C)}</td><td class="l">${esc(x.B)}</td><td class="l">${esc(C.PROV[n(x.D)] || '')}</td><td class="l">${n(x.F) === 2 ? 'หยุด' : 'ทำการ'}</td><td class="l">${esc(C.HOOF_ANIMAL[n(x.G)] || '')}</td><td>${fz(x.H)}</td><td>${fz(x.I)}</td><td>${fz(x.K)}</td><td>${fz(R.hoofL(x))}</td><td>${fz(x.M)}</td><td>${fz(x.ZE)}</td><td>${fz(x.N)}</td><td class="l">${n(x.O) === 2 ? 'เชื่อ' : 'สด'}</td><td class="l">${esc(x.T)}</td><td>${fz(s(x.T) ? R.hoofL(x) * .3 : 0)}</td></tr>`).join('') || '<tr><td colspan="16" class="empty">ยังไม่มีรายการ</td></tr>'}
@@ -3146,7 +3274,7 @@ document.addEventListener('submit', async e => {
   if (e.target.id === 'hoofForm') {
     e.preventDefault(); const h = S.hoofEdit; if (!h || !s(h.B) || !n(h.H)) { toast('กรอกชื่อเจ้าของและจำนวนตัว'); return; }
     const id = h._id || uid(); const doc = { ...h, m: S.month }; { const ho = hoofOwnerOf(doc.B); if (ho) doc.B = ho.n; } if (!h._id) doc.seq = Date.now(); if (n(doc.O) === 2 && s(doc.INV)) doc.INV = invNorm(doc.INV); else delete doc.INV;
-    try { await put('hoof', id, doc); await hoofInv(doc, id);
+    try { await scanSync(doc, 'hoof'); await put('hoof', id, doc); await hoofInv(doc, id);
       if (!doc.cont) { const ho = hoofOwnerOf(doc.B); if (!ho) await saveHoofOwner(hoofOwnerFrom(doc)); else if (s(doc.C) > s(ho.last)) await saveHoofOwner({ ...ho, last: doc.C }, ho.n); }
       toast('บันทึกแล้ว'); S.hoofEdit = { C: h.C, F: h.F, G: 1, O: 1, S: 1 }; render(); } catch (err) { toast('บันทึกไม่สำเร็จ: ' + (err.message || err.code)); }
   }
@@ -3446,10 +3574,23 @@ function rDsys(R) {
   <p class="note">ส่วนใหญ่เป็นชื่อสะกดต่างหรือชื่อย่อ เลือกชื่อในรายชื่อโรคแล้วกด "จับคู่" ระบบจะจำไว้และนับให้ทุกเดือน (รวมเดือนย้อนหลัง) · คำแนะนำมาจากการเทียบตัวอักษร ต้องตรวจก่อนกดทุกครั้ง</p>
   <datalist id="dxAll">${C.DX_REF.map(d => `<option value="${esc(d[0])}">${esc(d[1])} · ${esc(d[3])}</option>`).join('')}</datalist>
   <div class="tbl-wrap"><table><thead><tr><th class="l">ชื่อที่ลงในใบ OPD</th><th>ครั้ง</th><th class="l">คำแนะนำ (ต้องตรวจ)</th><th class="l">จับคู่กับ</th><th></th></tr></thead><tbody>
-  ${D.unmatched.map((u, i) => `<tr><td class="l">${esc(u.name)}</td><td>${u.count}</td><td class="l">${u.sug ? `${esc(u.sug.en)} <span class="muted">${esc(u.sug.th)} · ${esc(u.sug.sys)}</span>` : '<span class="muted">—</span>'}</td>
+  ${(DXREFS = D.unmatched.map(u => u.refs || []), '')}${D.unmatched.map((u, i) => `<tr><td class="l">${esc(u.name)}${dxOpdLinks(u.refs || [], i)}</td><td>${u.count}</td><td class="l">${u.sug ? `${esc(u.sug.en)} <span class="muted">${esc(u.sug.th)} · ${esc(u.sug.sys)}</span>` : '<span class="muted">—</span>'}</td>
     <td class="l"><input type="text" list="dxAll" id="dxm_${i}" value="${esc(u.sug ? u.sug.en : '')}" placeholder="พิมพ์ชื่ออังกฤษหรือไทย" style="min-width:260px"></td><td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-dxmap="${i}" data-name="${esc(u.name)}">จับคู่</button><button class="btn sm plain" data-dxnew="${esc(u.name)}" data-sys="${esc(u.sug ? u.sug.sys : '')}">เพิ่มเป็นโรคใหม่</button></div></td></tr>`).join('') || '<tr><td colspan="5" class="empty">จับคู่ครบทุกชื่อแล้ว</td></tr>'}</tbody></table></div>
   ${Object.keys((S.config && S.config.dxAlias) || {}).length ? `<details class="note"><summary>ชื่อที่จับคู่ไว้แล้ว ${Object.keys(S.config.dxAlias).length} ชื่อ</summary><div class="tbl-wrap"><table><tbody>${Object.entries(S.config.dxAlias).map(([k, v]) => `<tr><td class="l">${esc(k)}</td><td class="l">→ ${esc(v)}</td><td><button class="btn sm plain" data-dxunmap="${esc(k)}">ยกเลิก</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
 }
+var DXREFS = [];
+const LINK_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
+function dxOpdLinks(refs, i) {
+  if (!refs.length) return '';
+  const shown = refs.slice(0, 6).map((r, k) => `<button type="button" class="dxlink" data-dxopd="${i}:${k}" title="เปิดใบ OPD ${esc(s(r.O))} · ${dTh(r.D)} · ${esc(s(r.B))}">${LINK_SVG}${esc(s(r.O) || 'ไม่มีเลข')}</button>`).join('');
+  return `<div class="dxlinks">${shown}${refs.length > 6 ? `<span class="muted">+${refs.length - 6}</span>` : ''}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-dxopd]'); if (!b) return; e.preventDefault();
+  const [i, k] = b.dataset.dxopd.split(':').map(Number); const r = (DXREFS[i] || [])[k]; if (!r) return;
+  const m = r.m || s(r.D).slice(0, 7); if (m && m !== S.month) gotoMonth(m);
+  const { _id, ...doc } = r; S.editId = _id || null; S.draft = { ...doc }; go('entry');
+});
 async function saveDxAlias(fn) { const al = { ...((S.config && S.config.dxAlias) || {}) }; fn(al); await put('config', 'main', { ...(S.config || {}), dxAlias: al }); S.config = { ...(S.config || {}), dxAlias: al }; render(); }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-dxmap]'); if (b) { const v = s(($('#dxm_' + b.dataset.dxmap) || {}).value); const d = C.dxFind(v); if (!d) { toast('เลือกชื่อจากรายชื่อโรคก่อน'); return; } await saveDxAlias(al => { al[C.dxKey(b.dataset.name)] = d[0]; }); toast(`จับคู่ "${b.dataset.name}" → ${d[0]}`); return; }
